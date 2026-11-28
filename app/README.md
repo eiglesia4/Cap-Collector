@@ -109,6 +109,15 @@ What App Store review reads from the project:
   iPhone and the Services ID for the web), and only the Apple `sub`s in `/cap/<inst>/<stage>/allowed-apple-subs`
   (infra/README.md § Settings).
 
+### Sign in with Apple
+
+The app asks Apple for the e-mail (ADR-013, CAP-128), so one line in `account-emails` (`email=<uid>`) lets Apple and
+Google open the same collection. Apple asks only once per Apple ID: choose **Share My Email** (a "Hide My Email" relay
+address works too, but only if that relay address is the one you list). If you signed in before this change, revoke
+the app first, or Apple never asks: on the iPhone, **Settings → your name → Sign in with Apple → CapCollector → Stop
+using Apple ID**, then sign in again. A refused sign-in shows both your user id and your e-mail, each with a copy
+button and the setting it belongs in.
+
 ### Google sign-in
 
 Sign in with Google (ADR-011, CAP-111) shows on the web next to Apple. It's never offered on iOS, and Android uses

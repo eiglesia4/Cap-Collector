@@ -27,7 +27,7 @@ describe('Apple web sign-in', () => {
     expect(sdk.init).toHaveBeenCalledTimes(1);
     expect(sdk.init).toHaveBeenCalledWith({
       clientId: 'com.naevatec.collectors.web',
-      scope: '',
+      scope: 'email', // ADR-013 §3 (CAP-128)
       redirectURI: 'https://d111.cloudfront.net/',
       state: 'state-1',
       nonce: 'nonce-1',

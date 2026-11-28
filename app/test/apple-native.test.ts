@@ -117,7 +117,7 @@ describe('native Sign in with Apple', () => {
     const plugin = ios('App/AppleSignInPlugin.swift');
     expect(plugin).toContain('jsName = "AppleSignIn"');
     expect(plugin).toContain('CAPPluginMethod(name: "authorize"');
-    expect(plugin).toContain('request.requestedScopes = []');
+    expect(plugin).toContain('request.requestedScopes = [.email]'); // ADR-013 §3 (CAP-128)
     expect(plugin).toContain('request.nonce = nonce');
     expect(plugin).toContain('case .canceled: return "cancelled"');
     expect(ios('App/MainViewController.swift')).toContain('bridge?.registerPluginInstance(AppleSignInPlugin())');
@@ -178,7 +178,7 @@ describe('refused Apple ID', () => {
     expect(await signIn(deps, prep.prepared)).toEqual({
       kind: 'failed',
       reason: 'not-allowed',
-      appleSub: SUB,
+      refusal: { sub: SUB },
     });
 
     window.history.replaceState(null, '', '/');

@@ -101,9 +101,11 @@ describe('sign-in flow', () => {
       posted: 0,
     });
     const failed = (reason: string, posted: number) => ({ result: { kind: 'failed', reason }, stored: false, posted });
-    expect(await attempt(ok, { signInWithApple: vi.fn(async () => Promise.reject(forbidden)) })).toEqual(
-      failed('not-allowed', 1),
-    );
+    // A 403 whose detail names nothing and a token that is not a JWT: the raw detail is kept for the screen (CAP-128).
+    expect(await attempt(ok, { signInWithApple: vi.fn(async () => Promise.reject(forbidden)) })).toEqual({
+      ...failed('not-allowed', 1),
+      result: { kind: 'failed', reason: 'not-allowed', refusal: { detail: 'not allowed' } },
+    });
     expect(await attempt(ok, { signInWithApple: vi.fn(async () => Promise.reject(new HttpError(403))) })).toEqual(
       failed('not-allowed', 1),
     );

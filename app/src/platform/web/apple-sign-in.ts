@@ -101,10 +101,12 @@ export function createAppleWebSignIn(config: AppleConfig | null, load: () => Pro
       if (ready?.state === request.state) return;
       ready = null;
       const auth = await load();
-      // Name and e-mail are not requested: the API keys the allow-list on `sub` only (ADR-008 §4).
+      // ADR-013 §3 (CAP-128): the e-mail is requested so `account-emails` can join Apple and Google; the name is not.
+      // Apple JS documents `scope` ("name", "email" or both) alongside `usePopup: true` (Sign in with Apple JS,
+      // "Configuring your webpage for Sign in with Apple"; ClientConfigI.scope), so popup mode needs no fallback.
       auth.init({
         clientId: config.serviceId,
-        scope: '',
+        scope: 'email',
         redirectURI: config.redirectUri,
         state: request.state,
         nonce: request.nonce,

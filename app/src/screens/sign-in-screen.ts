@@ -14,6 +14,7 @@
 // Google button is the app's own and opens the native Credential Manager sheet; the rest of the flow is shared.
 import { finishGoogleSignIn, type GoogleSignInFailure } from '../auth/google-sign-in.js';
 import { createPkce, type Pkce } from '../auth/pkce.js';
+import type { Refusal } from '../auth/refusal.js';
 import type { GoogleNativeSignIn } from '../platform/platform.js';
 import { prepareSignIn, signIn, type PreparedSignIn, type SignInFailure } from '../auth/sign-in.js';
 import { BrandMark } from '../components/brand-mark.js';
@@ -37,9 +38,10 @@ const GOOGLE_FAILURE_MESSAGE: Readonly<Record<GoogleSignInFailure, MessageKey>> 
 };
 
 /**
- * CAP-28: on a refused Apple ID, its `sub` (decoded locally from the identity token) with a copy action, so it can be
- * added to the server allow-list. Copy uses the Clipboard API; where it is unavailable the id is selected instead.
- * CAP-111: the same panel for a refused Google account, with its own label (`google-identities`).
+ * CAP-28: on a refused Apple ID, its `sub` with a copy action, so it can be added to the server allow-list. Copy uses
+ * the Clipboard API; where it is unavailable the value is selected instead. CAP-111: the same panel for a refused Google
+ * account (`google-identities`). CAP-128 (ADR-013): the e-mail too, for `account-emails` as `email=<uid>`, each with its
+ * own copy button; with neither, the API's detail as it came.
  */
 const SUB_LABEL: Readonly<Record<Provider, MessageKey>> = {
   apple: 'signIn.notAllowedSub',
@@ -49,8 +51,8 @@ type Provider = 'apple' | 'google';
 const APPLE: Provider = 'apple';
 const GOOGLE: Provider = 'google';
 
-function SubPanel(sub: string, provider: Provider): HTMLElement {
-  const code = h('code', { class: 'apple-sub__value' }, sub);
+function CopyPanel(value: string, label: string, attrs: Record<string, string>): HTMLElement {
+  const code = h('code', { class: 'apple-sub__value' }, value);
   const copy = h(
     'button',
     {
@@ -61,19 +63,28 @@ function SubPanel(sub: string, provider: Provider): HTMLElement {
           const select = () => window.getSelection()?.selectAllChildren(code);
           const clipboard = window.navigator.clipboard as Clipboard | undefined;
           if (!clipboard) return select();
-          clipboard.writeText(sub).then(() => (copy.textContent = t('signIn.copied')), select);
+          clipboard.writeText(value).then(() => (copy.textContent = t('signIn.copied')), select);
         },
       },
     },
     t('signIn.copy'),
   );
-  return h(
-    'div',
-    { class: 'apple-sub', attrs: { 'data-sub-provider': provider } },
-    h('p', { class: 'muted' }, t(SUB_LABEL[provider])),
-    code,
-    copy,
-  );
+  return h('div', { class: 'apple-sub', attrs }, h('p', { class: 'muted' }, label), code, copy);
+}
+
+/** What a 403 lets the owner add on the server: the sub, the e-mail, or else the detail as it came. */
+function RefusalPanels(refusal: Refusal, provider: Provider): HTMLElement[] {
+  const panels: HTMLElement[] = [];
+  if (refusal.sub !== undefined) {
+    panels.push(CopyPanel(refusal.sub, t(SUB_LABEL[provider]), { 'data-sub-provider': provider }));
+  }
+  if (refusal.email !== undefined) {
+    panels.push(CopyPanel(refusal.email, t('signIn.notAllowedEmail'), { 'data-refusal': 'email' }));
+  }
+  if (panels.length === 0 && refusal.detail !== undefined) {
+    panels.push(h('p', { class: 'muted', attrs: { 'data-refusal': 'detail' } }, refusal.detail));
+  }
+  return panels;
 }
 
 export const SignInScreen: Screen = (ctx) => {
@@ -149,9 +160,7 @@ export const SignInScreen: Screen = (ctx) => {
             if (result.kind === 'cancelled') ctx.cancelPendingRoute?.();
             if (result.kind === 'failed') {
               showFailure(result.reason, result.appleError);
-              if (result.appleSub !== undefined) {
-                subSlot.replaceChildren(SubPanel(result.appleSub, APPLE));
-              }
+              if (result.refusal !== undefined) subSlot.replaceChildren(...RefusalPanels(result.refusal, APPLE));
             }
             // A fresh state and nonce for the next attempt.
             prepare();
@@ -233,9 +242,7 @@ export const SignInScreen: Screen = (ctx) => {
       googleSlot.removeAttribute('aria-busy');
       if (result.kind === 'failed') {
         error.textContent = t(GOOGLE_FAILURE_MESSAGE[result.reason]);
-        if (result.googleSub !== undefined) {
-          subSlot.replaceChildren(SubPanel(result.googleSub, GOOGLE));
-        }
+        if (result.refusal !== undefined) subSlot.replaceChildren(...RefusalPanels(result.refusal, GOOGLE));
         // A fresh nonce for the next attempt (one ID token per verifier).
         prepareGoogle();
       }

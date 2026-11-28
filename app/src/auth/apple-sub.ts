@@ -11,6 +11,24 @@ function base64UrlDecode(segment: string): string {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
+/** `sub` and `email` claims of a JWT, each only when it is a non-empty string (CAP-128); `{}` when undecodable. */
+export function idTokenClaims(token: string): { sub?: string; email?: string } {
+  const parts = token.split('.');
+  const payload = parts[1];
+  if (parts.length !== 3 || payload === undefined || payload === '') return {};
+  try {
+    const claims: unknown = JSON.parse(base64UrlDecode(payload));
+    if (typeof claims !== 'object' || claims === null) return {};
+    const { sub, email } = claims as Record<string, unknown>;
+    return {
+      ...(typeof sub === 'string' && sub !== '' ? { sub } : {}),
+      ...(typeof email === 'string' && email !== '' ? { email } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 /** `sub` of a JWT (`header.payload.signature`), or null when the token is not a decodable JWT with a string `sub`. */
 export function appleSubFromIdentityToken(identityToken: string): string | null {
   const parts = identityToken.split('.');
