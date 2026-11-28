@@ -18,7 +18,7 @@ import {
 } from '../lib/collectors-api-stack.js';
 import { CollectorsDataStack, settingParameterName } from '../lib/collectors-data-stack.js';
 import type { Deployment, InstallationConfig } from '../lib/config.js';
-import { type Route, ROUTES, SECRET_ENV, WIRING, wireRoutes } from '../lib/routes.js';
+import { AUTHORIZER_SECRETS, type Route, ROUTES, SECRET_ENV, WIRING, wireRoutes } from '../lib/routes.js';
 import { handler as denyAll } from '../lib/stubs/authorizer-deny.js';
 import { handler as notImplemented } from '../lib/stubs/not-implemented.js';
 import { FIXTURE_CONFIG_DIR } from './fixtures.js';
@@ -184,9 +184,19 @@ describe('CollectorsApi stack', () => {
       auth: false,
     });
     expect(WIRING['auth-google']?.grants).toEqual(WIRING['auth-apple']?.grants);
-    expect(WIRING['auth-google']?.secrets).toEqual(['googleClientIds', 'googleIdentities', 'sessionSecret']);
+    expect(WIRING['auth-google']?.secrets).toEqual([
+      'googleClientIds',
+      'googleIdentities',
+      'accountEmails',
+      'sessionSecret',
+    ]);
     // Refresh accepts the uids Google subs map to (architect note on CAP-109), so it reads the map, not the client ids.
-    expect(WIRING['auth-refresh']?.secrets).toEqual(['allowedAppleSubs', 'googleIdentities', 'sessionSecret']);
+    expect(WIRING['auth-refresh']?.secrets).toEqual([
+      'allowedAppleSubs',
+      'googleIdentities',
+      'accountEmails',
+      'sessionSecret',
+    ]);
     for (const [handler, wiring] of Object.entries(WIRING)) {
       if (handler === 'auth-google' || handler === 'auth-refresh') continue;
       expect(wiring.secrets ?? [], handler).not.toContain('googleClientIds');
@@ -210,6 +220,37 @@ describe('CollectorsApi stack', () => {
       expect(env, fn).not.toContain('CAP_GOOGLE_IDENTITIES');
     }
     expect(s.policies.AuthGoogleServiceRole).toEqual(s.policies.AuthAppleServiceRole);
+  });
+
+  it('[T-infra-060] account-emails reaches auth-apple, auth-google and auth-refresh only, from its SSM parameter', () => {
+    // CAP-127 (ADR-013 §1, §4): sign-in by verified e-mail on both providers; refresh accepts the mapped uids.
+    const AUTH = ['auth-apple', 'auth-google', 'auth-refresh'];
+    expect(SECRET_ENV.accountEmails).toBe('CAP_ACCOUNT_EMAILS');
+    for (const [handler, wiring] of Object.entries(WIRING)) {
+      if (AUTH.includes(handler)) expect(wiring.secrets, handler).toContain('accountEmails');
+      else expect(wiring.secrets ?? [], handler).not.toContain('accountEmails');
+    }
+    expect(AUTHORIZER_SECRETS).not.toContain('accountEmails');
+
+    // Synthesised with every contract handler present: only the three auth functions carry the variable, and its
+    // value is the `/cap/test/dev/account-emails` template parameter (a Ref), never a literal.
+    const { template } = apiStack({ apiSrcDir: fakeApiSrc([...new Set(ROUTES.map((r) => r.handler))], true) });
+    const s = summarise(template);
+    const carrying = Object.entries(s.functions)
+      .filter(([, f]) => f.env.includes('CAP_ACCOUNT_EMAILS'))
+      .map(([fn]) => fn)
+      .sort();
+    expect(carrying).toEqual(['AuthApple', 'AuthGoogle', 'AuthRefresh']);
+    const json = template.toJSON() as {
+      Parameters: Record<string, { Default?: string }>;
+      Resources: Record<string, { Type: string; Properties: Record<string, unknown> }>;
+    };
+    const param = Object.entries(json.Parameters).find(([, p]) => p.Default === '/cap/test/dev/account-emails');
+    expect(param).toBeDefined();
+    for (const r of Object.values(json.Resources).filter((x) => x.Type === 'AWS::Lambda::Function')) {
+      const env = (r.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
+      if (env?.CAP_ACCOUNT_EMAILS !== undefined) expect(env.CAP_ACCOUNT_EMAILS).toEqual({ Ref: param?.[0] });
+    }
   });
 
   it('[T-infra-027] every handler that returns a Cap can presign image GETs: images-get on list/get/create/patch/location-put', () => {
@@ -375,7 +416,7 @@ describe('CollectorsApi stack', () => {
       (p) => p.Type === 'AWS::SSM::Parameter::Value<String>' && p.Default.startsWith('/cap/'),
     );
     expect(ssm.map((p) => p.Default).sort()).toEqual(
-      ['alertEmail', 'allowedAppleSubs', 'appleClientIds', 'sessionSecret']
+      ['accountEmails', 'alertEmail', 'allowedAppleSubs', 'appleClientIds', 'sessionSecret']
         .map((n) => `/cap/test/dev/${n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`)
         .sort(),
     );
