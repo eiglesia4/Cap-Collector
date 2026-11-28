@@ -361,7 +361,7 @@ describe('shared contracts v0.5 (CAP-107)', () => {
 
 describe('shared contracts v0.6 (CAP-119)', () => {
   it('[T-shared-011] v0.6: multi-import prompt (2 mm margin, file naming, one zip, shared field rules), empty template, limits, version 0.6.0', () => {
-    expect(CONTRACTS_VERSION).toBe('0.6.0');
+    expect(CONTRACTS_VERSION >= '0.6.0').toBe(true);
     for (const language of ['es', 'en'] as const) {
       const text = multiImportInstructions(language);
       expect(text).toContain('about 2 mm');

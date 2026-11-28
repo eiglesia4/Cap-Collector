@@ -37,8 +37,10 @@ Live, tappable mockups (Claude Design canvas): https://claude.ai/artifact/GRR9uy
 ## Sign-in (ADR-011, 2026-11-27)
 - **Web:** "Sign in with Apple" and "Sign in with Google" (Google Identity Services button), stacked, same width.
 - **Android:** "Sign in with Google" only (Credential Manager bottom sheet). **iOS:** Apple only, as before.
-- Refused (403): the screen shows the provider and the `sub` to add (`allowed-apple-subs` or `google-identities`),
-  with a copy button, as the Apple refusal does today.
+- Refused (403): the screen shows the provider, the `sub` to add (`allowed-apple-subs` or `google-identities`) and,
+  when the provider sent one, the e-mail to add to `account-emails` (ADR-013), each with a copy button.
+- Apple asks for the e-mail (ADR-013 §3): the first sign-in after the change shows Apple's "Share / Hide my e-mail"
+  choice once; the app adds no screen of its own.
 - Android hardware back: back through the navigation stack; on the Collection it leaves the app.
 
 ## Language (CAP-95)
