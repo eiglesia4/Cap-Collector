@@ -72,7 +72,7 @@ describe('Apple identity token', () => {
   it('[T-api-025] valid token + PKCE verifier → sub; expired, wrong aud/iss, foreign key, nonce or c_hash mismatch rejected', async () => {
     const opts = { clientIds: [BUNDLE_ID, WEB_SERVICE_ID], getKey: kit.getKey };
     const verify = async (identityToken: string, extra: { codeVerifier?: string; authorizationCode?: string } = {}) =>
-      verifyAppleIdentity({ identityToken, codeVerifier: VERIFIER, ...extra }, opts);
+      (await verifyAppleIdentity({ identityToken, codeVerifier: VERIFIER, ...extra }, opts)).sub;
     const reason = async (p: Promise<unknown>) => {
       try {
         await p;

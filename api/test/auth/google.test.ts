@@ -102,7 +102,7 @@ describe('Google ID token', () => {
   it('[T-api-096] valid token + PKCE verifier → sub; bad signature, iss, aud, exp, email_verified, nonce or unknown kid rejected', async () => {
     const opts = () => ({ clientIds: [WEB_CLIENT, ANDROID_CLIENT], keys });
     const verify = async (token: string, codeVerifier = VERIFIER) =>
-      verifyGoogleIdentity({ idToken: token, codeVerifier }, opts());
+      (await verifyGoogleIdentity({ idToken: token, codeVerifier }, opts())).sub;
     const reason = async (p: Promise<unknown>) => {
       try {
         await p;
@@ -177,7 +177,7 @@ describe('Google ID token', () => {
     const token = await idToken({}, { kid: 'google-2', key: rotated });
     expect(
       await verifyGoogleIdentity({ idToken: token, codeVerifier: VERIFIER }, { clientIds: [WEB_CLIENT], keys: k }),
-    ).toBe(GOOGLE_SUB);
+    ).toMatchObject({ sub: GOOGLE_SUB });
     jwks = { keys: jwks.keys.slice(0, 1) };
 
     // No max-age → never cached.
@@ -399,7 +399,7 @@ describe('POST /auth/google', () => {
     ]) {
       expect(all).not.toContain(v);
     }
-    expect(all).toContain('sub-not-mapped');
+    expect(all).toContain('email-not-mapped'); // Google always carries a verified e-mail (ADR-013)
     expect(all).toContain('email-unverified');
     expect(all).toContain('auth.google.rejected');
     expect(createHash('sha256').update(VERIFIER).digest('base64url')).toBe(nonceB64()); // kit sanity

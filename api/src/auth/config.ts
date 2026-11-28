@@ -83,11 +83,40 @@ export function googleIdentities(env: NodeJS.ProcessEnv = process.env): Readonly
   return map;
 }
 
+/** How `account-emails` compares e-mails (ADR-013 §1): trimmed and lower-cased. */
+export const normaliseEmail = (email: string): string => email.trim().toLowerCase();
+
+const EMAIL = /^[^@\s]+@[^@\s]+$/;
+
 /**
- * Every uid allowed to hold a session: the Apple subs plus the uids Google subs map to (ADR-011 §2: one collection
- * across providers; a Google-only installation has no Apple subs). Used by /auth/refresh.
+ * Verified e-mail → uid (ADR-013 §1, `email=uid` pairs, comma-separated): one user across Apple and Google. E-mails are
+ * normalised; an e-mail may appear once, a uid under several e-mails. Optional: empty when unset. A malformed pair or
+ * a repeated e-mail is a configuration error naming the variable and the pair index only (never an address).
+ */
+export function accountEmails(env: NodeJS.ProcessEnv = process.env): ReadonlyMap<string, string> {
+  const v = env.CAP_ACCOUNT_EMAILS;
+  const map = new Map<string, string>();
+  if (unsetOrEmpty(v)) return map;
+  const pairs = parse(list('CAP_ACCOUNT_EMAILS'), v);
+  pairs.forEach((pair, i) => {
+    const m = PAIR.exec(pair);
+    if (!m || !EMAIL.test(m[1] as string)) {
+      throw new Error(`Invalid auth configuration: CAP_ACCOUNT_EMAILS pair ${i + 1} is not email=uid`);
+    }
+    const email = normaliseEmail(m[1] as string);
+    if (map.has(email))
+      throw new Error(`Invalid auth configuration: CAP_ACCOUNT_EMAILS pair ${i + 1} repeats an e-mail`);
+    map.set(email, m[2] as string);
+  });
+  return map;
+}
+
+/**
+ * Every uid allowed to hold a session: the Apple subs, the uids Google subs map to (ADR-011 §2: one collection across
+ * providers; a Google-only installation has no Apple subs) and the uids of `account-emails` (ADR-013 §4). Used by
+ * /auth/refresh.
  */
 export function allowedUids(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
   const apple = unsetOrEmpty(env.CAP_ALLOWED_APPLE_SUBS) ? [] : [...allowedAppleSubs(env)];
-  return new Set([...apple, ...googleIdentities(env).values()]);
+  return new Set([...apple, ...googleIdentities(env).values(), ...accountEmails(env).values()]);
 }

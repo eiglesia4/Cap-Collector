@@ -7,7 +7,8 @@
 //   2. `iss` ∈ {accounts.google.com, https://accounts.google.com}, `aud` ∈ CAP_GOOGLE_CLIENT_IDS, `exp` (60 s skew),
 //   3. `email_verified === true`,
 //   4. `nonce` = S256(codeVerifier), base64url or lower-case hex (nonceCandidates, as for Apple),
-// and returns Google's `sub`. Mapping the sub to a uid (`google-identities`) is the caller's job (service.ts).
+// and returns Google's `sub` and verified `email`. Mapping them to a uid (`google-identities`, then `account-emails`,
+// ADR-013) is the caller's job (service.ts).
 import { type JsonWebKey, type KeyObject, createPublicKey } from 'node:crypto';
 
 import { type JWTHeaderParameters, jwtVerify } from 'jose';
@@ -119,8 +120,17 @@ export interface GoogleVerifyOptions {
   currentDate?: Date;
 }
 
-/** Verifies the ID token and the PKCE proof; returns Google's `sub`. Throws GoogleTokenError. */
-export async function verifyGoogleIdentity(input: GoogleVerifyInput, opts: GoogleVerifyOptions): Promise<string> {
+/** What a verified Google ID token says about the user; `email` is verified (step 3) whenever present. */
+export interface GoogleIdentity {
+  sub: string;
+  email?: string;
+}
+
+/** Verifies the ID token and the PKCE proof; returns Google's `sub` and e-mail. Throws GoogleTokenError. */
+export async function verifyGoogleIdentity(
+  input: GoogleVerifyInput,
+  opts: GoogleVerifyOptions,
+): Promise<GoogleIdentity> {
   const keys = opts.keys ?? defaultGoogleKeys();
   // jose checks the claims; the key comes from GoogleKeys so its cache and refetch rules are ours.
   const getKey = async (header: JWTHeaderParameters): Promise<KeyObject> => {
@@ -154,5 +164,7 @@ export async function verifyGoogleIdentity(input: GoogleVerifyInput, opts: Googl
     throw new GoogleTokenError('nonce-mismatch');
   }
   if (typeof payload.sub !== 'string' || payload.sub === '') throw new GoogleTokenError('no-sub');
-  return payload.sub;
+  return typeof payload.email === 'string' && payload.email !== ''
+    ? { sub: payload.sub, email: payload.email }
+    : { sub: payload.sub };
 }
