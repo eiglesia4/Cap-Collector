@@ -6,6 +6,7 @@ exports[`CollectorsApi stack > [T-infra-018] snapshot: functions sized and logge
     "AuthApple": {
       "arch": "arm64",
       "env": [
+        "CAP_ACCOUNT_EMAILS",
         "CAP_ALLOWED_APPLE_SUBS",
         "CAP_APPLE_CLIENT_IDS",
         "CAP_IMAGES_BUCKET",

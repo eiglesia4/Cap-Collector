@@ -22,7 +22,7 @@ npm run diff                       # from the repo root (builds shared first)
 npm run deploy                     # CollectorsData first, then CollectorsApi
 ```
 
-**Settings first (CAP-60):** the stacks only _read_ the eight `/cap/<inst>/<stage>/*` SSM settings; a deploy fails
+**Settings first (CAP-60):** the stacks only _read_ the nine `/cap/<inst>/<stage>/*` SSM settings; a deploy fails
 with a clear "parameter not found" while one is missing. On a new target run `npm run settings:bootstrap -w
 @capcollector/infra` once (creates the missing ones as `unset`; see § Settings). The API must refuse `unset`: fill
 the auth ones before relying on Sign in with Apple (CAP-19), then run `npm run deploy` again so CloudFormation
@@ -46,6 +46,18 @@ the `sub` in the body. None of these values are secrets. `auth-google` reads bot
 ```bash
 aws ssm put-parameter --overwrite --name /cap/<inst>/<stage>/google-client-ids --value '<web client id>,<android client id>'
 aws ssm put-parameter --overwrite --name /cap/<inst>/<stage>/google-identities --value '<google sub>=<uid>'
+```
+
+**One account by e-mail (CAP-127, ADR-013):** optional. `account-emails` holds comma-separated `email=uid` pairs.
+A sign-in whose `sub` isn't mapped is accepted when its verified e-mail is listed, on Apple and on Google alike, and
+`auth-refresh` accepts those uids too. `auth-apple`, `auth-google` and `auth-refresh` read it as `CAP_ACCOUNT_EMAILS`;
+no other function does. While it is `unset` nothing changes. **An existing target must run `settings:bootstrap` once
+before its next deploy.** With `account-emails` filled, `google-identities` is no longer needed for the owner: listing
+the Google e-mail is enough. The explicit `sub` maps still win when both match. E-mails are personal data: they never go
+in git, logs or CI. Placeholder example:
+
+```bash
+aws ssm put-parameter --overwrite --name /cap/<inst>/<stage>/account-emails --value 'owner@example.com=<uid>'
 ```
 
 **Alerts (CAP-40):** `CollectorsApi` creates the topic `cap-<inst>-<stage>-alerts` and an alarm when Bedrock is
@@ -80,8 +92,9 @@ No stack owns these parameters (CAP-60), so no deploy can reset or delete a valu
 
 ## Settings (CAP-60)
 
-The eight settings — `allowed-apple-subs`, `apple-client-ids`, `google-client-ids`, `google-identities`,
-`session-secret`, `web-certificate-arn`, `api-certificate-arn`, `alert-email` under `/cap/<inst>/<stage>/` — are Edu's: created once, filled by hand, read by
+The nine settings — `allowed-apple-subs`, `apple-client-ids`, `google-client-ids`, `google-identities`,
+`account-emails` (`email=uid` pairs, comma-separated; ADR-013), `session-secret`, `web-certificate-arn`,
+`api-certificate-arn`, `alert-email` under `/cap/<inst>/<stage>/` — are Edu's: created once, filled by hand, read by
 the stacks at deploy time (`AWS::SSM::Parameter::Value<String>` template parameters). Scripts (target from
 `CAP_INSTALLATION` / `CAP_STAGE`, profile from the environment; logic in [`lib/settings.ts`](lib/settings.ts)):
 
@@ -95,11 +108,11 @@ Values reach the AWS CLI through a private temp file (`$TMPDIR/cap-settings-*/in
 after each call, also on error), never through argv or stdin (CAP-67: the CLI cannot read `file:///dev/stdin` on
 macOS).
 
-**New target: bootstrap comes first, before the first `deploy`.** Every deploy reads all eight settings, so on a target
+**New target: bootstrap comes first, before the first `deploy`.** Every deploy reads all nine settings, so on a target
 with none of them CloudFormation fails with "parameter not found":
 
 ```bash
-# 1. Create the eight settings as `unset`.
+# 1. Create the nine settings as `unset`.
 npm run settings:bootstrap -w @capcollector/infra
 # 2. Fill the auth ones (and alert-email, certificates when ready) — Deploy above, Custom domains below.
 # 3. Check, then deploy.

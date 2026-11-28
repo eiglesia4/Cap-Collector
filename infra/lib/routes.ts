@@ -26,6 +26,9 @@ export const SECRET_ENV = {
   // Google allow-list. `unset` disables Sign in with Google (the API refuses every Google sign-in); Apple keeps working.
   googleClientIds: 'CAP_GOOGLE_CLIENT_IDS',
   googleIdentities: 'CAP_GOOGLE_IDENTITIES',
+  // CAP-127 (ADR-013 §1, §4): `email=uid` pairs that join Apple and Google sign-ins by verified e-mail. Optional:
+  // `unset` means no pairs, and the explicit sub maps above still win.
+  accountEmails: 'CAP_ACCOUNT_EMAILS',
   sessionSecret: 'CAP_SESSION_SECRET',
 } as const;
 export type SecretName = keyof typeof SECRET_ENV;
@@ -49,7 +52,7 @@ export type NotificationSettingName = (typeof NOTIFICATION_SETTINGS)[number];
 /** Every `/cap/<inst>/<stage>/*` SSM setting. The stacks never create them (CAP-60); the bootstrap script does. */
 export type SettingName = SecretName | CertificateSettingName | NotificationSettingName;
 
-/** All eight settings, in the order `settings:bootstrap` / `settings:show` list them (CAP-60). */
+/** All nine settings, in the order `settings:bootstrap` / `settings:show` list them (CAP-60). */
 export const SETTINGS: readonly SettingName[] = [
   ...(Object.keys(SECRET_ENV) as SecretName[]),
   ...CERTIFICATE_SETTINGS,
@@ -84,12 +87,23 @@ export const WIRING: Readonly<Record<string, Wiring>> = {
   healthz: NONE,
 
   // CAP-19: refresh tokens live in the table (USER#/REFRESH#), so auth handlers need it too.
-  'auth-apple': { grants: ['table'], secrets: ['allowedAppleSubs', 'appleClientIds', 'sessionSecret'] },
+  // CAP-127 (ADR-013): the three auth handlers also read `account-emails` (sign-in by verified e-mail; refresh
+  // accepts its uids).
+  'auth-apple': {
+    grants: ['table'],
+    secrets: ['allowedAppleSubs', 'appleClientIds', 'accountEmails', 'sessionSecret'],
+  },
   // CAP-109 (ADR-011): auth-google mirrors auth-apple (table for refresh tokens, session secret, public route, outbound
   // HTTPS to Google's JWKS without a VPC). auth-refresh also reads the Google map: it accepts the uids Google subs map
   // to (`allowedUids`), so a Google-only installation can refresh (architect note on CAP-109, 2026-11-27).
-  'auth-google': { grants: ['table'], secrets: ['googleClientIds', 'googleIdentities', 'sessionSecret'] },
-  'auth-refresh': { grants: ['table'], secrets: ['allowedAppleSubs', 'googleIdentities', 'sessionSecret'] },
+  'auth-google': {
+    grants: ['table'],
+    secrets: ['googleClientIds', 'googleIdentities', 'accountEmails', 'sessionSecret'],
+  },
+  'auth-refresh': {
+    grants: ['table'],
+    secrets: ['allowedAppleSubs', 'googleIdentities', 'accountEmails', 'sessionSecret'],
+  },
 
   'uploads-create': { grants: ['images-put'] },
 
