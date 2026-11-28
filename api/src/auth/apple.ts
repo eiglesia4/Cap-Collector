@@ -8,7 +8,8 @@
 //   3. `nonce` = S256(codeVerifier) — base64url (RFC 7636) or lower-case hex (Apple's sample code) both accepted,
 //      so a stolen identity token is useless without the verifier that never left the device,
 //   4. `c_hash`, when the token has one and the app sent `authorizationCode`: left half of SHA-256(code), base64url,
-// and returns the token's `sub` (the uid of data-model.md). The allow-list is checked by the caller.
+// and returns the token's `sub` (the uid of data-model.md) with its `email` and `email_verified` when Apple sent them
+// (ADR-013 §3: only after the user consented to the email scope). The allow-list is checked by the caller.
 import { createHash } from 'node:crypto';
 
 import { type JWTVerifyGetKey, createRemoteJWKSet, jwtVerify } from 'jose';
@@ -60,8 +61,16 @@ export interface AppleVerifyOptions {
   currentDate?: Date;
 }
 
-/** Verifies the identity token and the PKCE proof; returns Apple's `sub`. Throws AppleTokenError. */
-export async function verifyAppleIdentity(input: AppleVerifyInput, opts: AppleVerifyOptions): Promise<string> {
+/** What a verified Apple identity token says about the user. */
+export interface AppleIdentity {
+  sub: string;
+  email?: string;
+  /** Apple sends `email_verified` as `true` or `"true"`; anything else (or no claim) is false. */
+  emailVerified: boolean;
+}
+
+/** Verifies the identity token and the PKCE proof; returns Apple's `sub` and e-mail claims. Throws AppleTokenError. */
+export async function verifyAppleIdentity(input: AppleVerifyInput, opts: AppleVerifyOptions): Promise<AppleIdentity> {
   let payload: Record<string, unknown>;
   try {
     ({ payload } = await jwtVerify(input.identityToken, opts.getKey ?? appleJwks(), {
@@ -85,5 +94,7 @@ export async function verifyAppleIdentity(input: AppleVerifyInput, opts: AppleVe
     throw new AppleTokenError('c-hash-mismatch');
   }
   if (typeof payload.sub !== 'string' || payload.sub === '') throw new AppleTokenError('no-sub');
-  return payload.sub;
+  const email = typeof payload.email === 'string' && payload.email !== '' ? payload.email : undefined;
+  const emailVerified = payload.email_verified === true || payload.email_verified === 'true';
+  return { sub: payload.sub, ...(email ? { email } : {}), emailVerified };
 }
