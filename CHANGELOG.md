@@ -96,6 +96,9 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-128: Sign in with Apple requests the e-mail scope (iOS plugin and web popup); a refused sign-in shows the sub and the e-mail, each with a copy button and the setting it goes in. `app/README.md` explains the one-time Share/Hide choice and how to revoke (T-app-261…263).
+- CAP-127: new setting `account-emails` (SSM, created by `settings:bootstrap`) passed as `CAP_ACCOUNT_EMAILS` to auth-apple, auth-google and auth-refresh only. Run `settings:bootstrap` once before the next deploy.
+- CAP-126: sign-in resolves the user by verified e-mail through `account-emails` after the explicit sub maps, so Apple and Google open the same collection; refresh accepts those uids; the 403 names the sub and the e-mail, and logs never include either.
 - CAP-125: ADR-013 account linking spec. Apple and Google sign-ins resolve to one user by verified e-mail through the optional `account-emails` setting (`email=uid`), after the explicit sub maps; Apple requests the e-mail scope; a 403 names the sub and the e-mail. OpenAPI v0.7.0 (auth descriptions and 403s, no schema change), SCREENS § Sign-in.
 - CAP-123: the album print can produce Ø 25 mm inside labels (type, brand, variant, country) that mirror the sheet's pockets, or flow densely with the pocket number when the sheet doesn't fit A4. "What to print" is three checkboxes (Discs, Inside labels, Sheet index), remembered per device, with the PDF in that order (T-app-249…254).
 - CAP-121: multi-import from an external AI. Import › Varias chapas gives the prompt, the empty template and the photo-format card; the AI's zip of cut-out caps is paired by file name and checked per cap with no AI call (in-zip dHash guard, `/scans/analyse` with `useAi: false`, brand + variant flag). New caps are saved as needsReview with the external source, and an on-screen summary has retry for failed rows (T-exchange-001/002, T-app-240…248).
