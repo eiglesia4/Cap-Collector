@@ -1,7 +1,8 @@
 // Native Sign in with Apple as an in-app Capacitor plugin (CAP-65; ADR-008 §4). Replaces
 // @capacitor-community/apple-sign-in, whose only release pins Capacitor 7 and breaks the Capacitor 8 package graph.
-// One call, `authorize({ nonce })`: an ASAuthorizationAppleIDProvider request with no scopes (no name or e-mail;
-// the API keys the allow-list on `sub`) and the PKCE nonce passed as received, so the API's nonce check
+// One call, `authorize({ nonce })`: an ASAuthorizationAppleIDProvider request for the e-mail scope only (ADR-013 §3,
+// CAP-128: Apple then puts `email` / `email_verified` in the identity token, which `account-emails` maps to the uid;
+// no name) and the PKCE nonce passed as received, so the API's nonce check
 // (base64url(SHA-256(codeVerifier)) in the identity token) is unchanged. Resolves
 // `{ identityToken, authorizationCode?, user }`; rejects with code `cancelled` when the user closes the sheet,
 // otherwise with the ASAuthorizationError code name. Registered by MainViewController.
@@ -32,7 +33,7 @@ public class AppleSignInPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCont
             // A second tap while the sheet is up supersedes the first attempt.
             self.pendingCall?.reject("Superseded by a new sign-in attempt", "cancelled")
             let request = ASAuthorizationAppleIDProvider().createRequest()
-            request.requestedScopes = []
+            request.requestedScopes = [.email]
             request.nonce = nonce
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self

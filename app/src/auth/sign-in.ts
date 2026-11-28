@@ -14,7 +14,7 @@ import {
   type Platform,
 } from '../platform/platform.js';
 import type { SessionStore } from '../session/session-store.js';
-import { appleSubFromIdentityToken } from './apple-sub.js';
+import { refusalFrom, type Refusal } from './refusal.js';
 import { createPkce, type Pkce, type PkceCrypto } from './pkce.js';
 
 /**
@@ -24,14 +24,14 @@ import { createPkce, type Pkce, type PkceCrypto } from './pkce.js';
 export type SignInFailure = 'not-allowed' | 'network' | 'unavailable' | 'popup-blocked' | 'failed';
 
 /**
- * `appleSub` (CAP-28): on `not-allowed`, the Apple user id decoded from the identity token, so the user can hand it to
- * the server allow-list. Absent when the token cannot be decoded.
+ * `refusal` (CAP-28, CAP-128): on `not-allowed`, the `sub` and e-mail the owner can add on the server (from the 403's
+ * detail or the identity token), or the raw detail. Absent when there is nothing to show.
  */
 /** `appleError` (CAP-64): any other Apple error code, shown in small print with the generic message. */
 export type SignInResult =
   | { kind: 'signed-in' }
   | { kind: 'cancelled' }
-  | { kind: 'failed'; reason: SignInFailure; appleSub?: string; appleError?: string };
+  | { kind: 'failed'; reason: SignInFailure; refusal?: Refusal; appleError?: string };
 
 export interface SignInDeps {
   readonly platform: Pick<Platform, 'prepareAppleSignIn' | 'signInWithApple'>;
@@ -99,13 +99,12 @@ async function finish(deps: SignInDeps, pkce: Pkce, started: Promise<AppleCreden
     return { kind: 'signed-in' };
   } catch (error) {
     const reason = failure(error);
-    const appleSub =
-      reason === 'not-allowed' && identityToken !== null ? appleSubFromIdentityToken(identityToken) : null;
+    const refusal = reason === 'not-allowed' ? refusalFrom(error, identityToken) : null;
     const appleError = reason === 'failed' && error instanceof AppleSignInError ? error.code : null;
     return {
       kind: 'failed',
       reason,
-      ...(appleSub !== null && { appleSub }),
+      ...(refusal !== null && Object.keys(refusal).length > 0 && { refusal }),
       ...(appleError !== null && { appleError }),
     };
   }
