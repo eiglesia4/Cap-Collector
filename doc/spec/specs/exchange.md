@@ -96,7 +96,8 @@ It is not tied to a pending request: no `EXCHANGE#` item and no `requestId`.
 - **Limits:** `MULTI_IMPORT_LIMITS`, 50 pairs and 50 MB. Over a limit, the zip is rejected before any image is decoded.
 - **Per pair:**
   1. decode the image;
-  2. flatten a copy for the dHash only (ADR-012 §3);
+  2. flatten a copy for the dHash only (ADR-012 §3; onto black, RGB × α, which is what `maskCircle` leaves outside
+     the cap: decided in CAP-121);
   3. WebP ≤ 1024, alpha kept;
   4. dHash;
   5. in-zip guard (12);
