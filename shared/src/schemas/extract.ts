@@ -49,25 +49,30 @@ export function extractTextInstructions(language: UiLanguage = 'en'): string {
 
 /**
  * ADR-015 §3: undo the commonest copy-paste damage — UTF-8 bytes decoded as Latin-1/Windows-1252 ("RÃ­o" → "Río",
- * "EspaÃ±a" → "España"). One reversible step: only applied when the text shows the telltale "Ã"/"Â" sequences and the
- * re-decoded result is valid UTF-8; otherwise the text is returned unchanged.
+ * "EspaÃ±a" → "España"). Repaired **per run** (CAP-137 review): each UTF-8 lead character (Â…ô) followed by its
+ * continuation characters is re-decoded on its own, so intact characters elsewhere in the same text (an "·", a "€")
+ * don't block the repair. A run that is not valid UTF-8 is left as it is.
  */
 export function repairMojibake(text: string): string {
-  if (!/[ÃÂ][\u0080-ÿ]/.test(text)) return text;
-  const bytes: number[] = [];
-  for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0;
-    const cp1252 = CP1252_REVERSE.get(code);
-    if (code <= 0xff) bytes.push(code);
-    else if (cp1252 !== undefined) bytes.push(cp1252);
-    else return text; // a character Latin-1 could not have produced: not mojibake
-  }
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
-  } catch {
-    return text;
-  }
+  return text.replace(MOJIBAKE_RUN, (run) => {
+    const bytes: number[] = [];
+    for (const ch of run) {
+      const code = ch.codePointAt(0) ?? 0;
+      bytes.push(code <= 0xff ? code : (CP1252_REVERSE.get(code) ?? -1));
+    }
+    if (bytes.includes(-1)) return run;
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+    } catch {
+      return run;
+    }
+  });
 }
+
+/** A UTF-8 lead byte (0xC2–0xF4) seen as Latin-1, then 1–3 continuation bytes (0x80–0xBF, or their cp1252 glyphs). */
+const CP1252_GLYPHS =
+  '\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
+const MOJIBAKE_RUN = new RegExp(`[\u00c2-\u00f4][\u0080-\u00bf${CP1252_GLYPHS}]{1,3}`, 'g');
 
 /** Windows-1252 characters in 0x80–0x9F, mapped back to their byte (the browser decodes "Latin-1" as 1252). */
 const CP1252_REVERSE = new Map<number, number>([
