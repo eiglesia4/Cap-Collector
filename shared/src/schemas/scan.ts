@@ -38,6 +38,19 @@ export const DuplicateMatch = z.object({
   by: z.enum(['dhash', 'brand']),
 });
 
+/**
+ * v0.8 (CAP-131, ADR-014): a cap the user may already have, returned with a non-duplicate outcome. `brand` = same
+ * normalised brand, any variant; `dhash` = image distance over the threshold and ≤ 2 × threshold.
+ */
+export const SimilarCap = z.object({
+  capId: Ulid,
+  by: z.enum(['dhash', 'brand']),
+  hammingDistance: z.number().int().min(0).max(64),
+  /** How many other identifying fields (variant, producer, country, type, year, textOnCap) also match (ADR-014 §1). */
+  matchingFields: z.number().int().min(0).max(6).default(0),
+});
+export type SimilarCap = z.infer<typeof SimilarCap>;
+
 /** Result of `POST /scans/analyse`. Exactly one of `match` / `fields` is relevant per outcome. */
 export const AnalyseResponse = z.object({
   scanId: Ulid,
@@ -48,6 +61,8 @@ export const AnalyseResponse = z.object({
   aiModel: z.string().optional(),
   /** Brand suggestions for the manual form when `unidentified` (from `textOnCap`). */
   suggestions: z.array(z.string()).max(5).default([]),
+  /** v0.8 (ADR-014): up to 3 "do you already have it?" candidates; empty when the outcome is `duplicate`. */
+  similar: z.array(SimilarCap).max(3).default([]),
 });
 export type AnalyseResponse = z.infer<typeof AnalyseResponse>;
 

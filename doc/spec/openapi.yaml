@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CapCollector API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Contract between `app/` and `api/` (CAP-12 v0.1 → CAP-26 v0.2). Owned by the architect; changes are new versions.
     Request/response bodies are the zod schemas of `@capcollector/shared` — the `components.schemas` below name
@@ -12,6 +12,7 @@ info:
     v0.3 (CAP-76): `brand` filter on `GET /caps`, `SheetPocket.thumbUrl` (both backward-compatible; no new routes).
     v0.4 (CAP-95): optional `AnalyseRequest.language`, language-aware AI instructions (no new routes).
     v0.5 (CAP-107, ADR-011): `POST /auth/google` (`GoogleSignInRequest`), same `Session` as `/auth/apple`.
+    v0.8 (CAP-131, ADR-014): `AnalyseResponse.similar` (`SimilarCap[]`, default []).
     v0.7 (CAP-125, ADR-013): no schema change; Apple and Google sign-ins also resolve the uid by verified e-mail (`account-emails`).
     v0.6 (CAP-119, ADR-012): no route change; `shared` adds the multi-import prompt, template and limits (exchange.md § Multi-import).
     v0.2 (CAP-26): `security: []` markers, `/auth/apple` and `/auth/refresh` bodies, `/uploads` body without `capId`,
@@ -225,6 +226,8 @@ paths:
         Step 1 compares `dhash` with every stored cap (Hamming ≤ threshold) → `duplicate`, no AI call.
         Step 2 (when `useAi`) calls the vision model → `identified` or `unidentified`.
         Step 3 re-checks normalised brand+variant → may still return `duplicate` with `match.by = brand`.
+        v0.8 (ADR-014): a non-duplicate answer carries `similar` — up to 3 caps of the same brand (any variant) or with
+        a dHash ≤ 2 × threshold — for the "¿Ya la tienes?" banner. No extra AI call.
         Nothing is saved: the client follows with `POST /caps` or `PATCH /caps/{id}` after the review screen.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AnalyseRequest' } } } }
       responses:
