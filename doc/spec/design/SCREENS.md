@@ -9,8 +9,8 @@ Live, tappable mockups (Claude Design canvas): https://claude.ai/artifact/GRR9uy
 |---|---|---|
 | 1 | Collection (tab) | grid, search, filter chips, sort; recently added strip (only past 12 caps, unfiltered; a horizontal row of small thumbnails on a tinted band, visibly not part of the grid); the grid has its own heading "All · N" (CAP-115) |
 | 2 | Scan (tab, full-screen) | camera with circular guide; single / batch; library; "Enter manually" |
-| 3 | AI review | pre-filled form, unsure fields highlighted; save / underside photo / ask again |
-| 4 | Already in collection | warning, side-by-side photos, opt-in field diff; update / variant / discard |
+| 3 | AI review | pre-filled form, unsure fields highlighted; save / underside photo / ask again. **¿Ya la tienes?** (ADR-014): when the response has `similar`, a banner above the form with one tile per candidate (photo, "Brand · Variant", location code or "sin ubicación", short ID = last 6 of the ULID; tap → Detail sheet); **Es esta** → #4 for that cap; **Es otra** → hide the banner, save as usual. Same banner after "Identify with AI" in #5 |
+| 4 | Already in collection | warning, side-by-side photos (the existing one with its location code and short ID, ADR-014 §4), opt-in field diff; update / variant / discard |
 | 5 | Manual entry | empty form, AI brand suggestions, "save flagged needs review". **Identify with AI** (2026-11-28, CAP-129): once a top photo is attached (crop-checked, ADR-010), a button runs the same check as Scan on that photo: dHash first → near-match opens Already in collection (Back returns to the form, values kept) with no AI call; otherwise the AI fills **only the empty fields**, marked as in AI review, and Save uses `source = bedrock:<model>`. Typed values are never overwritten. One call per photo: the button is disabled until the photo changes |
 | 6 | Cap detail | photos, chips, quantity/forTrade, fields, variants, history, location |
 | 7 | Album sheet | 6 × 7 grid mirroring the physical sheet; move / swap / sheet photo check; print |

@@ -57,6 +57,27 @@ export function normaliseBrand(text: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/**
+ * v0.8 (CAP-131, ADR-014 §7, decided with the owner 2026-11-29): brands that mean "nobody could read it". They never
+ * match another cap by brand: not in the step-3 duplicate check, not via `known`, not as a multi-import "possible
+ * duplicate", not as a `similar` candidate. Compared after `normaliseBrand`, so "Unknown", "desconocida", "N/A",
+ * "?" and "" are all unknown.
+ */
+export const UNKNOWN_BRANDS: readonly string[] = [
+  '',
+  'unknown',
+  'desconocida',
+  'desconocido',
+  'na',
+  'none',
+  'sinmarca',
+];
+
+/** True when `brand` is empty or a placeholder for "unreadable" (ADR-014 §7). */
+export function isUnknownBrand(brand: string | null | undefined): boolean {
+  return UNKNOWN_BRANDS.includes(normaliseBrand(brand ?? ''));
+}
+
 /** GSI2 — variants of a brand and name-based duplicate check. Variant goes in the SK so a brand query lists all. */
 export const brandGsi2 = (brand: string, variant: string | undefined, capId: string) => ({
   gsi2pk: `BRAND#${normaliseBrand(brand)}`,

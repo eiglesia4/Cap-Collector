@@ -29,6 +29,8 @@ import {
   toColonPath,
   AnalyseRequest,
   AnalyseResponse,
+  SimilarCap,
+  isUnknownBrand,
   Cap,
   CapHistory,
   CapInput,
@@ -380,5 +382,45 @@ describe('shared contracts v0.6 (CAP-119)', () => {
     expect(Object.keys(MULTI_IMPORT_TEMPLATE)).not.toContain('known');
     expect(parseExchangeUpload(MULTI_IMPORT_TEMPLATE).kind).toBe('response');
     expect(MULTI_IMPORT_LIMITS).toEqual({ maxCaps: 50, maxZipBytes: 50 * 1024 * 1024 });
+  });
+});
+
+describe('shared contracts v0.8 (CAP-131)', () => {
+  it('[T-shared-012] v0.8: AnalyseResponse.similar — SimilarCap by brand|dhash, at most 3, optional (ADR-014)', () => {
+    expect(CONTRACTS_VERSION).toBe('0.8.0');
+    const scanId = '01KAAAAAAAAAAAAAAAAAAAAAAA';
+    const capId = '01KBBBBBBBBBBBBBBBBBBBBBBB';
+    expect(AnalyseResponse.parse({ scanId, outcome: 'identified' }).similar).toBeUndefined();
+    const one = { capId, by: 'brand', hammingDistance: 23 } as const;
+    expect(AnalyseResponse.parse({ scanId, outcome: 'identified', similar: [one] }).similar).toEqual([
+      { ...one, matchingFields: 0 },
+    ]);
+    expect(SimilarCap.safeParse({ ...one, matchingFields: 7 }).success).toBe(false);
+    expect(SimilarCap.safeParse({ ...one, by: 'variant' }).success).toBe(false);
+    expect(SimilarCap.safeParse({ ...one, hammingDistance: 65 }).success).toBe(false);
+    expect(AnalyseResponse.safeParse({ scanId, outcome: 'identified', similar: [one, one, one, one] }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('shared contracts v0.8 — unknown brands (CAP-131)', () => {
+  it('[T-shared-013] isUnknownBrand: empty and placeholders ("Unknown", "Desconocida", "N/A", "?") never count as a brand (ADR-014 §7)', () => {
+    for (const b of [
+      undefined,
+      null,
+      '',
+      '  ',
+      'Unknown',
+      'UNKNOWN',
+      'desconocida',
+      'Desconocido',
+      'N/A',
+      '?',
+      'none',
+      'Sin marca',
+    ])
+      expect(isUnknownBrand(b)).toBe(true);
+    for (const b of ['Daura', 'Bliss', 'Mahou', 'Unknown Mortal Orchestra']) expect(isUnknownBrand(b)).toBe(false);
   });
 });

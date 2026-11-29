@@ -102,7 +102,8 @@ It is not tied to a pending request: no `EXCHANGE#` item and no `requestId`.
   4. dHash;
   5. in-zip guard (12);
   6. `POST /uploads`, then `POST /scans/analyse` with `useAi: false`;
-  7. brand + variant check (`GET /caps?brand=`);
+  7. brand + variant check (`GET /caps?brand=`), skipped when `isUnknownBrand` (ADR-014 §7); an unknown brand is
+     never sent as `known` in step 6;
   8. `POST /caps` with `status: needsReview`, `source: external:<provider>` (`external:unknown` when the provider is
      missing), `aiModel`, `aiConfidence` = the brand confidence, and the defaults of features.md § Defaults when unsure.
 - **Outcome of each row:**
