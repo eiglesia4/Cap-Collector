@@ -96,6 +96,8 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-131: ADR-014 "¿Ya la tienes?" spec — `/scans/analyse` returns up to 3 `similar` caps (same normalised brand with any variant, or dHash within 2 × threshold), ranked by matching fields; unknown brands never match by brand (`isUnknownBrand`, exchange.md § Multi-import step 7). shared v0.8.0 (`SimilarCap`, optional `AnalyseResponse.similar`), openapi, SCREENS #3/#4 (T-shared-012, T-shared-013).
+- CAP-129: SCREENS #5 spec — "Identify with AI" in Manual entry once a top photo is attached: dHash first (near-match → Already in collection, no AI), otherwise the AI fills only empty fields.
 - CAP-128: Sign in with Apple requests the e-mail scope (iOS plugin and web popup); a refused sign-in shows the sub and the e-mail, each with a copy button and the setting it goes in. `app/README.md` explains the one-time Share/Hide choice and how to revoke (T-app-261…263).
 - CAP-127: new setting `account-emails` (SSM, created by `settings:bootstrap`) passed as `CAP_ACCOUNT_EMAILS` to auth-apple, auth-google and auth-refresh only. Run `settings:bootstrap` once before the next deploy.
 - CAP-126: sign-in resolves the user by verified e-mail through `account-emails` after the explicit sub maps, so Apple and Google open the same collection; refresh accepts those uids; the 403 names the sub and the e-mail, and logs never include either.
