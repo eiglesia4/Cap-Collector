@@ -163,6 +163,7 @@ exports[`CollectorsApi stack > [T-infra-018] snapshot: functions sized and logge
     "POST /auth/refresh": "NotImplemented NONE",
     "POST /caps": "NotImplemented CUSTOM",
     "POST /exchange/requests": "NotImplemented CUSTOM",
+    "POST /extract/text": "NotImplemented CUSTOM",
     "POST /scans/analyse": "NotImplemented CUSTOM",
     "POST /uploads": "UploadsCreate CUSTOM",
     "PUT /caps/{capId}/location": "NotImplemented CUSTOM",

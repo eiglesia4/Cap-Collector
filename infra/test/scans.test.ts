@@ -1,5 +1,6 @@
 // Infra for scans (CAP-40): Bedrock grant on the configured model only, ai config as env, scans-analyse sizing,
-// ai config validation, and the Bedrock cost alarm on the alerts topic (ADR-002, ADR-004, ADR-008 §7).
+// ai config validation, and the Bedrock cost alarm on the alerts topic (ADR-002, ADR-004, ADR-008 §7). Since CAP-138
+// (ADR-015) extract-text is the second Bedrock caller: same model grant, no table, no S3.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ import {
   isInferenceProfile,
   loadInstallationConfig,
 } from '../lib/config.js';
-import { AI_ENV } from '../lib/routes.js';
+import { AI_ENV, ROUTES, WIRING } from '../lib/routes.js';
 import { FIXTURE_CONFIG_DIR } from './fixtures.js';
 
 const deployment = { installation: 'test', stage: 'dev' };
@@ -88,6 +89,18 @@ function bedrockStatements(api: Template): Map<string, Statement[]> {
   return out;
 }
 
+/** The roles (as function names) that may call Bedrock; every one gets the same statements as scans-analyse. */
+const BEDROCK_CALLERS = ['ExtractText', 'ScansAnalyse'];
+function bedrockRoles(statements: Map<string, Statement[]>): string[] {
+  return [...statements.keys()].map((role) => role.replace(/ServiceRole.*$/, '')).sort();
+}
+function scansAnalyseStatement(statements: Map<string, Statement[]>): Statement | undefined {
+  const entry = [...statements.entries()].find(([role]) => role.startsWith('ScansAnalyseServiceRole'));
+  // Every Bedrock caller is scoped exactly like scans-analyse.
+  for (const s of statements.values()) expect(s).toEqual(entry?.[1]);
+  return entry?.[1][0];
+}
+
 /** Lambda functions keyed by logical id prefix (`ScansAnalyse`, `CapsGet`…). */
 function functions(api: Template): Map<string, { MemorySize: number; Timeout: number; env: Record<string, unknown> }> {
   const out = new Map<string, { MemorySize: number; Timeout: number; env: Record<string, unknown> }>();
@@ -107,11 +120,11 @@ function functions(api: Template): Map<string, { MemorySize: number; Timeout: nu
 }
 
 describe('scans infra (CAP-40)', () => {
-  it('[T-infra-028] only scans-analyse may call Bedrock, and only InvokeModel on the configured model', () => {
+  it('[T-infra-028] only scans-analyse and extract-text may call Bedrock, and only InvokeModel on the configured model', () => {
     // Plain model id: the foundation model in the stack's region, nothing else.
     const plain = bedrockStatements(synth(PLAIN_MODEL).api);
-    expect([...plain.keys()].map((role) => role.replace(/ServiceRole.*$/, ''))).toEqual(['ScansAnalyse']);
-    const [plainStatement] = [...plain.values()][0] ?? [];
+    expect(bedrockRoles(plain)).toEqual(BEDROCK_CALLERS);
+    const plainStatement = scansAnalyseStatement(plain);
     expect(plainStatement?.Action).toBe('bedrock:InvokeModel');
     const plainArn = JSON.stringify(plainStatement?.Resource);
     expect(plainArn).toContain(`:bedrock:test-region-1::foundation-model/${PLAIN_MODEL}`);
@@ -119,8 +132,8 @@ describe('scans infra (CAP-40)', () => {
 
     // Inference profile id: the profile in this account/region plus the routed foundation model in any region.
     const profile = bedrockStatements(synth(PROFILE_MODEL).api);
-    expect(profile.size).toBe(1);
-    const [profileStatement] = [...profile.values()][0] ?? [];
+    expect(bedrockRoles(profile)).toEqual(BEDROCK_CALLERS);
+    const profileStatement = scansAnalyseStatement(profile);
     expect(profileStatement?.Action).toBe('bedrock:InvokeModel');
     const resources = JSON.stringify(profileStatement?.Resource);
     expect(resources).toContain(`:bedrock:test-region-1:`);
@@ -134,7 +147,7 @@ describe('scans infra (CAP-40)', () => {
     expect(foundationModelId(PROFILE_MODEL)).toBe(PLAIN_MODEL);
   });
 
-  it('[T-infra-029] scans-analyse gets the ai config as env and 1024 MB / 20 s; other functions keep the defaults', () => {
+  it('[T-infra-029] scans-analyse gets the ai config as env and 1024 MB / 20 s; other functions keep the defaults (extract-text: T-infra-061)', () => {
     const fns = functions(synth().api);
     const scans = fns.get('ScansAnalyse');
     expect(scans).toMatchObject({ MemorySize: 1024, Timeout: 20 });
@@ -146,7 +159,7 @@ describe('scans infra (CAP-40)', () => {
     expect(scans?.env).toHaveProperty('CAP_IMAGES_BUCKET');
 
     for (const [name, fn] of fns) {
-      if (name === 'ScansAnalyse') continue;
+      if (name === 'ScansAnalyse' || name === 'ExtractText') continue;
       expect(fn, name).toMatchObject({ MemorySize: FUNCTION_MEMORY_MB, Timeout: FUNCTION_TIMEOUT_SECONDS });
       expect(Object.keys(fn.env), name).not.toContain(AI_ENV.bedrockModelId);
       expect(Object.keys(fn.env), name).not.toContain(AI_ENV.dhashThreshold);
@@ -205,8 +218,8 @@ describe('scans infra (CAP-40)', () => {
 
     const { api } = synth(HAIKU_5_5_PROFILE);
     const statements = bedrockStatements(api);
-    expect([...statements.keys()].map((role) => role.replace(/ServiceRole.*$/, ''))).toEqual(['ScansAnalyse']);
-    const [statement] = [...statements.values()][0] ?? [];
+    expect(bedrockRoles(statements)).toEqual(BEDROCK_CALLERS);
+    const statement = scansAnalyseStatement(statements);
     expect(statement?.Action).toBe('bedrock:InvokeModel');
     const resources = JSON.stringify(statement?.Resource);
     expect(resources).toContain(':bedrock:test-region-1:');
@@ -220,6 +233,48 @@ describe('scans infra (CAP-40)', () => {
       Dimensions: [{ Name: 'ModelId', Value: HAIKU_5_5_PROFILE }],
     });
     expect(functions(api).get('ScansAnalyse')?.env).toMatchObject({ [AI_ENV.bedrockModelId]: HAIKU_5_5_PROFILE });
+    expect(functions(api).get('ExtractText')?.env).toMatchObject({ [AI_ENV.bedrockModelId]: HAIKU_5_5_PROFILE });
+  });
+
+  it('[T-infra-061] extract-text: authorizer, Bedrock like scans-analyse, model id env, 256 MB / 20 s, 30-day logs, no table or S3', () => {
+    // CAP-138 (ADR-015 §1–2): the pasted text goes to the same model, text only, and is never stored.
+    expect(ROUTES.find((r) => r.handler === 'extract-text')).toMatchObject({
+      method: 'POST',
+      path: '/extract/text',
+      auth: true,
+      grants: ['bedrock'],
+      config: ['bedrockModelId'],
+    });
+    expect(WIRING['extract-text']?.secrets).toBeUndefined();
+
+    const { api } = synth(PROFILE_MODEL);
+    // JWT authorizer (CUSTOM) on the route.
+    const routes = Object.values(api.findResources('AWS::ApiGatewayV2::Route')).map(
+      (r) => r.Properties as { RouteKey: string; AuthorizationType: string },
+    );
+    expect(routes.find((r) => r.RouteKey === 'POST /extract/text')?.AuthorizationType).toBe('CUSTOM');
+
+    // Sizing and env: the model id but not the dHash threshold (it compares nothing).
+    const fn = functions(api).get('ExtractText');
+    expect(fn).toMatchObject({ MemorySize: FUNCTION_MEMORY_MB, Timeout: 20 });
+    expect(FUNCTION_MEMORY_MB).toBe(256);
+    expect(fn?.env).toMatchObject({ [AI_ENV.bedrockModelId]: PROFILE_MODEL });
+    expect(Object.keys(fn?.env ?? {})).not.toContain(AI_ENV.dhashThreshold);
+    expect(Object.keys(fn?.env ?? {}).filter((k) => k.startsWith('CAP_') && k.endsWith('_SECRET'))).toEqual([]);
+
+    // Logs kept 30 days, like every other function.
+    const logGroups = Object.entries(api.findResources('AWS::Logs::LogGroup'));
+    const logs = logGroups.find(([id]) => id.startsWith('ExtractTextLogs'))?.[1].Properties as {
+      RetentionInDays: number;
+    };
+    expect(logs.RetentionInDays).toBe(30);
+
+    // IAM: only bedrock:InvokeModel (plus the basic log permissions from the managed role); no DynamoDB, no S3.
+    const own = Object.values(api.findResources('AWS::IAM::Policy'))
+      .map((p) => p.Properties as { Roles: { Ref: string }[]; PolicyDocument: { Statement: Statement[] } })
+      .filter((p) => p.Roles.some((r) => r.Ref.startsWith('ExtractTextServiceRole')));
+    const actions = own.flatMap((p) => p.PolicyDocument.Statement.flatMap((s) => [s.Action].flat()));
+    expect(actions).toEqual(['bedrock:InvokeModel']);
   });
 
   it('[T-infra-031] cost guard: daily Bedrock invocations alarm → alerts topic; e-mail subscribed only when set', () => {
