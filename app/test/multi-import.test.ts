@@ -19,7 +19,15 @@ import type { ApiClient, RequestOptions } from '../src/api/client';
 import { LAST_PLACE_KEY } from '../src/capture/place';
 import type { AppContext } from '../src/context';
 import { readUpload } from '../src/exchange/answer';
-import { checkPairs, checkSize, flatten, importSource, pairUploads, prepareImage } from '../src/exchange/multi-import';
+import {
+  checkPairs,
+  checkSize,
+  flatten,
+  importSource,
+  knownFor,
+  pairUploads,
+  prepareImage,
+} from '../src/exchange/multi-import';
 import { setLanguage, t } from '../src/i18n/i18n';
 import { dhash } from '../src/images/dhash';
 import { inscribedSquare, type Raster, type RasterCodec } from '../src/images/resize';
@@ -477,5 +485,58 @@ describe('multi-import defaults when unsure (CAP-124)', () => {
     expect(body).not.toHaveProperty('notes');
     expect(body).not.toHaveProperty('acquiredWhere');
     expect(body.acquiredOn).toBe('2026-11-28'); // today, as every new cap (not named in the notes line)
+  });
+});
+
+describe('multi-import summary grid and unknown brands (CAP-135)', () => {
+  const zipOf = (pairs: [string, number, Record<string, unknown>][]) => {
+    const files: Record<string, Uint8Array> = {};
+    for (const [name, n, fields] of pairs) {
+      files[`${name}.png`] = capPng(n);
+      files[`${name}.json`] = strToU8(
+        JSON.stringify({ provider: 'Anthropic', model: 'm', fields, confidence: { brand: 0.5 }, notes: null }),
+      );
+    }
+    return zipFile(zipSync(files));
+  };
+
+  it('[T-app-270] the summary is a grid of tiles, each with a square thumbnail, the name, the chip and the link', async () => {
+    const env = await setup();
+    await env.upload([zipFile()]);
+    const grid = env.el.querySelector('[data-multi="summary"] ul.multi-import-grid');
+    expect(grid).not.toBeNull();
+    const tiles = [...(grid?.querySelectorAll(':scope > li.multi-import-tile') ?? [])];
+    expect(tiles).toHaveLength(6);
+    for (const tile of tiles) {
+      expect(tile.querySelector('.multi-import-thumb')).not.toBeNull();
+      expect(tile.querySelector('.multi-import-name')).not.toBeNull();
+      expect(tile.querySelector('[data-status-chip]')).not.toBeNull();
+    }
+    expect(tiles[0]?.querySelector('[data-open="cap"]')).not.toBeNull();
+    // No stretched images: the thumbnail is not the full-width Collection `cap-thumb` class any more.
+    expect(env.el.querySelector('[data-multi="summary"] .cap-thumb')).toBeNull();
+    expect(env.el.querySelector('.multi-import-rows, .multi-import-row')).toBeNull();
+  });
+
+  it('[T-app-271] an unknown brand is never sent as known and gets no brand + variant check', async () => {
+    expect(knownFor({ brand: 'Unknown', variant: 'Roja', country: 'ES' })).toEqual({ country: 'ES' });
+    expect(knownFor({ brand: 'desconocido' })).toEqual({});
+    const env = await setup({ stored: [wireCap(9, { brand: 'Unknown' })] });
+    await env.upload([zipOf([['Tonica', 1, { brand: 'Unknown', variant: 'Bliss', type: 'soft drink' }]])]);
+    const [analyse] = env.calls.filter((c) => c.path === '/scans/analyse').map((c) => c.body as AnalyseRequest);
+    expect(analyse?.known).not.toHaveProperty('brand');
+    expect(analyse?.known).not.toHaveProperty('variant');
+    expect(analyse?.known).toMatchObject({ type: 'soft drink' });
+    expect(env.calls.some((c) => c.path.startsWith('/caps?'))).toBe(false);
+    expect(env.row('Tonica')?.dataset.rowStatus).toBe('imported'); // not "possible duplicate" of another unreadable cap
+  });
+
+  it('[T-app-272] a real brand still goes as known and still gets the brand + variant check (regression)', async () => {
+    const env = await setup();
+    await env.upload([zipOf([['Daura', 2, { brand: 'Daura', variant: 'Märzen' }]])]);
+    const [analyse] = env.calls.filter((c) => c.path === '/scans/analyse').map((c) => c.body as AnalyseRequest);
+    expect(analyse?.known).toMatchObject({ brand: 'Daura', variant: 'Märzen' });
+    const query = env.calls.find((c) => c.path.startsWith('/caps?'))?.path ?? '';
+    expect(new URL(query, 'https://x').searchParams.get('brand')).toBe('Daura');
   });
 });
