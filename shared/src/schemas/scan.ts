@@ -61,8 +61,11 @@ export const AnalyseResponse = z.object({
   aiModel: z.string().optional(),
   /** Brand suggestions for the manual form when `unidentified` (from `textOnCap`). */
   suggestions: z.array(z.string()).max(5).default([]),
-  /** v0.8 (ADR-014): up to 3 "do you already have it?" candidates; empty when the outcome is `duplicate`. */
-  similar: z.array(SimilarCap).max(3).default([]),
+  /**
+   * v0.8 (ADR-014): up to 3 "do you already have it?" candidates. Optional (absent = none) so v0.7 producers and
+   * consumers stay valid; never set when the outcome is `duplicate`.
+   */
+  similar: z.array(SimilarCap).max(3).optional(),
 });
 export type AnalyseResponse = z.infer<typeof AnalyseResponse>;
 

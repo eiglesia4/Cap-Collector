@@ -18,7 +18,7 @@ softer signal: "these look like caps you have". The owner can then decide in one
 it is ("su ID o algo similar").
 
 ## Decision
-1. **`AnalyseResponse.similar`:** an array, empty by default, of up to **3** `SimilarCap { capId, by, hammingDistance,
+1. **`AnalyseResponse.similar`:** an **optional** array (absent means none, so existing producers and consumers stay valid) of up to **3** `SimilarCap { capId, by, hammingDistance,
    matchingFields }`.
    The server fills it whenever the outcome is **not** `duplicate`:
    - **`by: 'brand'`:** a live cap of the user with the same normalised brand and **any** variant, empty included.

@@ -385,11 +385,11 @@ describe('shared contracts v0.6 (CAP-119)', () => {
 });
 
 describe('shared contracts v0.8 (CAP-131)', () => {
-  it('[T-shared-012] v0.8: AnalyseResponse.similar — SimilarCap by brand|dhash, at most 3, default empty (ADR-014)', () => {
+  it('[T-shared-012] v0.8: AnalyseResponse.similar — SimilarCap by brand|dhash, at most 3, optional (ADR-014)', () => {
     expect(CONTRACTS_VERSION).toBe('0.8.0');
     const scanId = '01KAAAAAAAAAAAAAAAAAAAAAAA';
     const capId = '01KBBBBBBBBBBBBBBBBBBBBBBB';
-    expect(AnalyseResponse.parse({ scanId, outcome: 'identified' }).similar).toEqual([]);
+    expect(AnalyseResponse.parse({ scanId, outcome: 'identified' }).similar).toBeUndefined();
     const one = { capId, by: 'brand', hammingDistance: 23 } as const;
     expect(AnalyseResponse.parse({ scanId, outcome: 'identified', similar: [one] }).similar).toEqual([
       { ...one, matchingFields: 0 },

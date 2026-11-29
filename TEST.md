@@ -445,7 +445,7 @@
 | T-shared-009 | v0.4: optional AnalyseRequest.language (es\|en), Spanish default, language-aware AI instructions, version 0.4.0 | shared | `shared/test/contracts.test.ts` |
 | T-shared-010 | v0.5: POST /auth/google (public) with GoogleSignInRequest { idToken, codeVerifier }, version 0.5.0 | shared | `shared/test/contracts.test.ts` |
 | T-shared-011 | v0.6: multi-import prompt (2 mm margin, file naming, one zip, shared field rules), empty template, limits, version 0.6.0 | shared | `shared/test/contracts.test.ts` |
-| T-shared-012 | v0.8: AnalyseResponse.similar — SimilarCap by brand\|dhash, at most 3, default empty (ADR-014) | shared | `shared/test/contracts.test.ts` |
+| T-shared-012 | v0.8: AnalyseResponse.similar — SimilarCap by brand\|dhash, at most 3, optional (ADR-014) | shared | `shared/test/contracts.test.ts` |
 | T-vision-001 | 20 separated dark caps on a light tray → 20 circles, centre within 0.1 r, radius within 10 % | app | `app/test/vision/segment.test.ts` |
 | T-vision-002 | light caps on a dark tray, with rings and gradient fills → 20 circles | app | `app/test/vision/segment.test.ts` |
 | T-vision-003 | a light gradient and a soft shadow across the tray → still 20, none spurious | app | `app/test/vision/segment.test.ts` |

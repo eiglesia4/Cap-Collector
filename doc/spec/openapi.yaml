@@ -12,7 +12,7 @@ info:
     v0.3 (CAP-76): `brand` filter on `GET /caps`, `SheetPocket.thumbUrl` (both backward-compatible; no new routes).
     v0.4 (CAP-95): optional `AnalyseRequest.language`, language-aware AI instructions (no new routes).
     v0.5 (CAP-107, ADR-011): `POST /auth/google` (`GoogleSignInRequest`), same `Session` as `/auth/apple`.
-    v0.8 (CAP-131, ADR-014): `AnalyseResponse.similar` (`SimilarCap[]`, default []).
+    v0.8 (CAP-131, ADR-014): optional `AnalyseResponse.similar` (`SimilarCap[]`).
     v0.7 (CAP-125, ADR-013): no schema change; Apple and Google sign-ins also resolve the uid by verified e-mail (`account-emails`).
     v0.6 (CAP-119, ADR-012): no route change; `shared` adds the multi-import prompt, template and limits (exchange.md § Multi-import).
     v0.2 (CAP-26): `security: []` markers, `/auth/apple` and `/auth/refresh` bodies, `/uploads` body without `capId`,
