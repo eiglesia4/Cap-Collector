@@ -29,11 +29,11 @@ import {
 import { useAwsTestEnv } from './support/aws-env.js';
 import { apiEvent } from './support/fixtures.js';
 
-/** Edu's Gemini answer (2026-11-29) fully mis-decoded (UTF-8 read as Latin-1: "Ã­", "Ã±", "Â·"). */
+/** Edu's Gemini answer (2026-11-29) as pasted: mixed — "Ã­"/"Ã±" mis-decoded next to an intact "·" (ADR-015 example). */
 const GEMINI =
   'Esta chapa corresponde probablemente a la cerveza Del RÃ­o (concretamente la variedad Cerveza Suave - Mexican ' +
-  'Style). Marca: Cerveza Del RÃ­o Â· Variedad: Cerveza Suave (Mexican Style) Â· Elaborador: Cervezas Arriaca S.L.U. ' +
-  '(Yunquera de Henares, Guadalajara, EspaÃ±a) Â· Fabricante de la chapa: Pelliconi';
+  'Style). Marca: Cerveza Del RÃ­o · Variedad: Cerveza Suave (Mexican Style) · Elaborador: Cervezas Arriaca S.L.U. ' +
+  '(Yunquera de Henares, Guadalajara, EspaÃ±a) · Fabricante de la chapa: Pelliconi';
 const MODEL = 'eu.anthropic.claude-haiku-5-5';
 
 let repos: Repositories;
