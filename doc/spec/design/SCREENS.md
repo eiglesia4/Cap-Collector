@@ -82,6 +82,14 @@ Import has two sections: **Una chapa** (the exchange flow of ADR-007) and **Vari
   - buttons: **Ver por revisar** (Collection with the "Por revisar" chip on), **Reintentar fallidas** and
     **Importar otro zip**.
 
+## Paste from another AI (ADR-015, decided 2026-11-29)
+- In the cap form (Edit, Manual entry, AI review), next to the fields: **Pegar texto de otra IA**. A sheet opens with a
+  textarea (max 4000 characters, mojibake repaired on paste) and **Analizar**.
+- The answer becomes a list of **tickable suggestions**, one per field (current value → suggested value) plus a notes
+  suggestion. Empty fields are pre-ticked; a field that already has a different value is unticked. **Aplicar** fills
+  the form; nothing is saved until Save. In Edit, the PATCH carries `source = external:pasted`.
+- 503 → "La IA no está disponible ahora"; the form is untouched.
+
 ## Visual system (proposal)
 - Ground `#FAFAF7`, ink `#1B1A17`, accent copper `#B8651B`, muted `#5C5A55`, line `#DEDBD2`.
 - Display: Space Grotesk 700; body: DM Sans. Caps always drawn as circles; pockets as dark squares.
