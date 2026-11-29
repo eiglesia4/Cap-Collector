@@ -49,3 +49,86 @@
   border-color: var(--color-accent);
   border-style: dashed;
 }
+
+/* "¿Ya la tienes?" (CAP-133, ADR-014 §3): banner above the form with one tile per similar cap; details in a sheet. */
+.similar-banner {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+}
+
+.similar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.similar-heading {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.similar-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.similar-tile {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  text-align: center;
+}
+
+.similar-open {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.similar-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.similar-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.similar-where,
+.similar-matching {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.similar-sheet-photo {
+  justify-self: center;
+}
+
+.similar-sheet-thumb {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.duplicate-where:empty {
+  display: none;
+}

@@ -7,6 +7,8 @@
 // the matched cap is moved there with the same confirmation as Detail's "Where is it?" (a move when it already has a
 // location, a swap offer when the pocket is taken), then its Detail. A batch item (CAP-84): the batch strip on top, and
 // Update / Discard go to the batch's next item instead of Detail / Collection. Styles: styles/scan-duplicate.css.
+// CAP-133 (ADR-014 §4): the stored cap's location code (or "no location") and short ID under its photo; reached by "Es
+// esta" on a similar cap, the reason line says the owner chose it.
 import { Cap, formatLocationCode, type CapType, type Closure, type Material } from '@capcollector/shared';
 
 import { HttpError, ProblemError } from '../api/errors.js';
@@ -15,6 +17,7 @@ import { finishBatchItem } from '../batch/run.js';
 import { BatchStrip } from '../components/batch-strip.js';
 import { capTitle, capImage } from '../components/cap-tile.js';
 import { moveTo } from '../components/place-sheet.js';
+import { whereLine } from '../components/similar-banner.js';
 import { showToast } from '../components/toast.js';
 import {
   diffRows,
@@ -114,13 +117,18 @@ export const ScanDuplicateScreen: Screen = (ctx) => {
   const { session, match } = found;
 
   const storedPhoto = h('div', { class: 'duplicate-photo' });
+  const storedWhere = h('div', { class: 'duplicate-where' });
   const body = h('div', { class: 'duplicate-body' });
   const el = h(
     'section',
     { class: 'screen scan-duplicate' },
     header,
     session.batch && BatchStrip(ctx, session.batch.index),
-    h('p', { class: 'duplicate-reason', attrs: { 'data-by': match.by } }, reasonText(match)),
+    h(
+      'p',
+      { class: 'duplicate-reason', attrs: { 'data-by': match.by } },
+      session.similarFrom ? t('scanDuplicate.chosen') : reasonText(match),
+    ),
     h(
       'div',
       { class: 'duplicate-photos' },
@@ -139,6 +147,7 @@ export const ScanDuplicateScreen: Screen = (ctx) => {
         { class: 'duplicate-figure', attrs: { 'data-photo': 'stored' } },
         storedPhoto,
         h('figcaption', {}, t('scanDuplicate.storedPhoto')),
+        storedWhere,
       ),
     ),
     body,
@@ -151,6 +160,7 @@ export const ScanDuplicateScreen: Screen = (ctx) => {
       .then(
         (cap) => {
           storedPhoto.replaceChildren(capImage(cap));
+          storedWhere.replaceChildren(whereLine(cap));
           body.replaceChildren(...review(ctx, el, session, match, cap, () => revoke(preview)));
         },
         (error: unknown) => {

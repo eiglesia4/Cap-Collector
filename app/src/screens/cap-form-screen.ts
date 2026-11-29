@@ -37,6 +37,9 @@
 // CAP-130 (SCREENS.md #5): Manual entry's "Identify with AI" on a top photo picked here — dHash first, so a duplicate
 // opens Already in collection (Back reopens this form from the scan context's draft); otherwise the AI fills only the
 // fields the user has not typed, and Save carries `bedrock:<model>`. One call per photo.
+// CAP-133 (ADR-014 §3): "¿Ya la tienes?" above the form for the answer's `similar` caps — in AI review and after
+// "Identify with AI". "Es esta" opens Already in collection for that cap as a `duplicate` answer would (the form's
+// values kept as the scan context's draft); "Es otra" hides the banner and Save is unchanged.
 import {
   AnalyseResponse,
   Cap,
@@ -51,6 +54,7 @@ import {
   type Condition,
   type Material,
   type AlbumLocation,
+  type SimilarCap,
   formatLocationCode,
 } from '@capcollector/shared';
 
@@ -102,6 +106,7 @@ import { invalidateCollection } from '../collection/state.js';
 import { markReviewed } from '../exchange/continue.js';
 import { capImage } from '../components/cap-tile.js';
 import { ConfirmSheet } from '../components/confirm-sheet.js';
+import { SimilarBanner } from '../components/similar-banner.js';
 import { CropCheckSheet, type CropCheckDeps } from '../components/crop-check.js';
 import { proposeLocation } from '../components/place-sheet.js';
 import { showToast } from '../components/toast.js';
@@ -131,7 +136,10 @@ export interface CapFormOptions {
   readonly put?: PutFn;
   /** Manual entry of a capture (mode `empty`): its photos, suggestions and hashes (CAP-41). */
   readonly scan?: CaptureSession;
-  /** Starting values instead of the empty ones (CAP-42 "It's a variant": the scan's fields). */
+  /**
+   * Starting values instead of the empty ones (CAP-42 "It's a variant": the scan's fields), or instead of the AI's
+   * (CAP-133: back to AI review from Already in collection, the values as they were left).
+   */
   readonly prefill?: FormValues;
   /** Merged into `POST /caps` (CAP-42: `variantOf`, `source`, `textOnCap` of the scan). */
   readonly extra?: Readonly<Record<string, unknown>>;
@@ -234,7 +242,7 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
   const baseValues: FormValues = cap
     ? valuesFromCap(cap)
     : aiFields
-      ? valuesFromFields(aiFields)
+      ? (prefill ?? valuesFromFields(aiFields))
       : (prefill ?? { ...EMPTY_VALUES, tags: [] });
   // CAP-98: how the values the user did not type got there (defaults, text guess); new caps only.
   const marks = new Map<ValueField, Mark>();
@@ -865,14 +873,8 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
     }
     identifying = false;
     identifiedKey = topRef.key;
-    if (response.outcome === 'duplicate') {
-      // Already in collection, as from Scan. Back lands on this form again: the scan context keeps its photos and
-      // what was typed, and the history entry is the scan's manual entry (`/new?scanId=`).
-      ctx.capture.start({ ...session, response, draft: { ...values, tags: [...values.tags] } });
-      globalThis.history?.replaceState(null, '', manualEntryPath(session.scanId));
-      releasePreviews();
-      return ctx.navigate(OUTCOME_PATHS.duplicate);
-    }
+    if (response.outcome === 'duplicate') return openDuplicate(session, response);
+    showSimilar(session, response);
     if (response.outcome === 'identified' && response.fields) {
       fillFromAi(response);
       sayIdentify('form.identifyFilled');
@@ -881,6 +883,38 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
       if (response.suggestions.length > 0) showSuggestions([...response.suggestions]);
     }
     renderPhotos();
+  }
+
+  /**
+   * Already in collection, as from Scan. Back lands on this form again: the scan context keeps its photos and what
+   * was typed; from Manual entry the history entry becomes the scan's manual entry (`/new?scanId=`).
+   */
+  function openDuplicate(session: CaptureSession, response: AnalyseResponse, similarFrom?: AnalyseResponse): void {
+    ctx.capture.start({
+      ...session,
+      response,
+      draft: { ...values, tags: [...values.tags] },
+      ...(similarFrom ? { similarFrom } : {}),
+    });
+    if (mode === 'empty') globalThis.history?.replaceState(null, '', manualEntryPath(session.scanId));
+    releasePreviews();
+    ctx.navigate(OUTCOME_PATHS.duplicate);
+  }
+
+  // ── "¿Ya la tienes?" (CAP-133, ADR-014 §3) ──
+  const similarSlot = h('div', { class: 'similar-slot' });
+  function showSimilar(session: CaptureSession, response: AnalyseResponse): void {
+    const banner = SimilarBanner(ctx, {
+      similar: response.similar ?? [],
+      onChoose: (candidate: SimilarCap) => {
+        // SPEC-GAP CAP-133: "as a `duplicate` would" — the same answer as a `duplicate` of the chosen cap, with its
+        // `by` / distance; `similar` dropped, since a duplicate never carries it (contracts v0.8).
+        const { similar: _similar, ...rest } = response;
+        const match = { capId: candidate.capId, by: candidate.by, hammingDistance: candidate.hammingDistance };
+        openDuplicate(session, { ...rest, outcome: 'duplicate', match }, response);
+      },
+    });
+    similarSlot.replaceChildren(...(banner ? [banner] : []));
   }
 
   /**
@@ -1268,6 +1302,7 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
         },
       },
     },
+    similarSlot,
     mode === 'ai-prefilled' &&
       h(
         'section',
@@ -1317,6 +1352,8 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
     mode === 'edit' && h('label', { class: 'check' }, reviewToggle, t('form.needsReview')),
     h('div', { class: 'form-actions' }, saveButton, mode === 'edit' ? false : flagButton),
   );
+
+  if (mode === 'ai-prefilled' && scan?.response) showSimilar(scan, scan.response);
 
   const el = h(
     'section',
@@ -1413,9 +1450,24 @@ export const NewCapScreen: Screen = (ctx, route) => {
  * without an identified scan (reload): nothing to review, back to Scan.
  */
 export const ScanReviewScreen: Screen = (ctx) => {
+  const current = ctx.capture.current();
+  let draft: FormValues | undefined;
+  if (current?.similarFrom && current.response?.outcome === 'duplicate') {
+    // CAP-133: back from Already in collection after "Es esta": the AI's answer and the values as they were left.
+    const { similarFrom, draft: left, ...rest } = current;
+    draft = left;
+    ctx.capture.start({ ...rest, response: similarFrom });
+  }
   const scan = reviewScan(ctx.capture.current());
   const notes = scan?.exchange?.notes;
-  if (scan) return CapForm(ctx, { mode: 'ai-prefilled', scan, ...(notes !== undefined ? { notes } : {}) });
+  if (scan) {
+    return CapForm(ctx, {
+      mode: 'ai-prefilled',
+      scan,
+      ...(notes !== undefined ? { notes } : {}),
+      ...(draft ? { prefill: draft } : {}),
+    });
+  }
   return h(
     'section',
     { class: 'screen' },
