@@ -53,6 +53,13 @@ it is ("su ID o algo similar").
    banner for free. Multi-import keeps its brand + variant flag (ADR-012); widening it can come later.
 6. **The Scan item** is unchanged; only the response carries `similar`.
 
+7. **Unknown brands never match** (the owner, 2026-11-29: a Tónica Bliss that the external AI could not read was
+   skipped as "already in collection" because another unreadable cap was also stored as "Unknown"). `isUnknownBrand`
+   in `shared` (empty, "Unknown", "Desconocida/o", "N/A", "?", "none", "Sin marca", after `normaliseBrand`) is
+   checked by **every** brand comparison: the step-3 duplicate check (ADR-004), the `known` brand of a request, the
+   multi-import "possible duplicate" flag (ADR-012) and the `similar` brand rule above. Such caps can still match by
+   dHash, which looks at the picture, not the name. Clients don't send an unknown brand as `known`.
+
 ## Consequences
 - The owner's case now shows "¿Ya la tienes? DAURA · Sin gluten · sin ubicación · …7KQ2", and one tap avoids the
   duplicate.

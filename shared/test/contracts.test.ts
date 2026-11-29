@@ -30,6 +30,7 @@ import {
   AnalyseRequest,
   AnalyseResponse,
   SimilarCap,
+  isUnknownBrand,
   Cap,
   CapHistory,
   CapInput,
@@ -400,5 +401,26 @@ describe('shared contracts v0.8 (CAP-131)', () => {
     expect(AnalyseResponse.safeParse({ scanId, outcome: 'identified', similar: [one, one, one, one] }).success).toBe(
       false,
     );
+  });
+});
+
+describe('shared contracts v0.8 — unknown brands (CAP-131)', () => {
+  it('[T-shared-013] isUnknownBrand: empty and placeholders ("Unknown", "Desconocida", "N/A", "?") never count as a brand (ADR-014 §7)', () => {
+    for (const b of [
+      undefined,
+      null,
+      '',
+      '  ',
+      'Unknown',
+      'UNKNOWN',
+      'desconocida',
+      'Desconocido',
+      'N/A',
+      '?',
+      'none',
+      'Sin marca',
+    ])
+      expect(isUnknownBrand(b)).toBe(true);
+    for (const b of ['Daura', 'Bliss', 'Mahou', 'Unknown Mortal Orchestra']) expect(isUnknownBrand(b)).toBe(false);
   });
 });
