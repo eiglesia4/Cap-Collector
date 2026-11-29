@@ -242,7 +242,7 @@ describe('scans: brand re-check from `known` (CAP-63)', () => {
   });
 
   it('[T-api-082] useAi=false with no brand match (other variant, other brand, tombstoned cap, no brand) → unidentified with empty suggestions', async () => {
-    await storeCap({ brand: 'Mahou', variant: 'Clásica', dhash: flip(TOP, 20) });
+    await storeCap({ brand: 'Mahou', variant: 'Clásica', dhash: flip(TOP, 21) });
     const gone = await storeCap({ brand: 'Alhambra', dhash: flip(TOP, 30) });
     await repos.caps.softDelete(UID, { cap: gone }, makeHistory(gone.capId, 'deleted'));
     const identify = fakeVision();
@@ -335,5 +335,148 @@ describe('scans: GET /scans', () => {
     expect((await page({ limit: '201' })).status).toBe(422);
     expect((await page({ cursor: 'garbage' })).status).toBe(400);
     expect((await page({}, 'someone-else')).items).toEqual([]);
+  });
+});
+
+describe('scans: similar caps — "do you already have it?" (CAP-132, ADR-014)', () => {
+  /** A cap with only brand/variant set among the scored fields, at image distance `d` from `TOP` (no hash if undefined). */
+  const plain = (brand: string, variant: string | undefined, d: number | undefined, over: Partial<Cap> = {}) =>
+    storeCap({
+      brand,
+      variant,
+      producer: undefined,
+      country: undefined,
+      type: undefined,
+      year: undefined,
+      textOnCap: undefined,
+      dhash: d === undefined ? undefined : flip(TOP, d),
+      dhashUnderside: undefined,
+      ...over,
+    });
+  const identified = (fields: IdentifyResult extends infer R ? (R extends { fields: infer F } ? F : never) : never) =>
+    fakeVision({ status: 'identified', aiModel: 'fake-model', fields });
+
+  it("[T-api-107] Edu's case: existing DAURA · Sin gluten, dHash over the threshold, AI says DAURA with no variant → identified with similar[0] = that cap by brand; the Scan is unchanged", async () => {
+    const daura = await plain('Daura', 'Sin gluten', 25);
+    await plain('Mahou', 'Clásica', 30);
+    const identify = identified({ brand: 'DAURA' });
+
+    const b = body();
+    const out = AnalyseResponse.parse(json(await call(b)));
+    expect(out.outcome).toBe('identified');
+    expect(out.match).toBeUndefined();
+    expect(out.similar).toEqual([{ capId: daura.capId, by: 'brand', hammingDistance: 25, matchingFields: 0 }]);
+    expect(identify).toHaveBeenCalledTimes(1); // no extra AI call
+    const [scan] = await scans();
+    expect(scan).toMatchObject({ scanId: b.scanId, outcome: 'identified' });
+    expect(scan).not.toHaveProperty('similar');
+  });
+
+  it('[T-api-108] dHash range: threshold < d ≤ 2 × threshold → by dhash; d > 2 × threshold not listed; d ≤ threshold stays duplicate with no similar', async () => {
+    const near = await plain('Alhambra', undefined, 13); // threshold 10 + 3
+    const edge = await plain('Estrella', undefined, 20); // exactly 2 × threshold
+    await plain('Damm', undefined, 21); // over 2 × threshold
+    identified({ brand: 'Mahou' });
+    const out = AnalyseResponse.parse(json(await call(body())));
+    expect(out.outcome).toBe('identified');
+    expect(out.similar).toEqual([
+      { capId: near.capId, by: 'dhash', hammingDistance: 13, matchingFields: 0 },
+      { capId: edge.capId, by: 'dhash', hammingDistance: 20, matchingFields: 0 },
+    ]);
+
+    // A near-match within the threshold is the exact duplicate: no similar.
+    await plain('Mahou', 'Clásica', 10);
+    const dup = json<AnalyseResponse>(await call(body()));
+    expect(dup.outcome).toBe('duplicate');
+    expect(dup).not.toHaveProperty('similar');
+    // Brand + variant duplicate (step 3): no similar either.
+    identified({ brand: 'Alhambra' });
+    const other = { ...body(), dhash: flip(TOP, 63) };
+    await plain('Alhambra', 'Reserva', 40);
+    identified({ brand: 'Alhambra', variant: 'reserva' });
+    const dup3 = json<AnalyseResponse>(await call(other));
+    expect(dup3).toMatchObject({ outcome: 'duplicate', match: { by: 'brand' } });
+    expect(dup3).not.toHaveProperty('similar');
+  });
+
+  it('[T-api-109] ranking: of 5 same-brand caps the 3 with most matching fields (normalised, empty never matches) come first; ties by distance; found by both rules first', async () => {
+    const ai = {
+      brand: 'Mahou',
+      variant: 'Cinco Estrellas',
+      producer: 'Mahou San Miguel',
+      country: 'ES',
+      type: 'beer',
+      year: 1990,
+      textOnCap: '',
+    } as const;
+    const three = await plain('Mahou', 'Clásica', 40, { producer: 'MAHOU SAN MIGUEL', country: 'ES', type: 'beer' });
+    const twoNear = await plain('Mahou', 'Maestra', 30, { country: 'ES', type: 'beer' });
+    const twoFar = await plain('Mahou', 'Negra', undefined, { year: 1990, producer: 'Mahou-San Miguel' });
+    await plain('Mahou', 'Sin', 25, { country: 'PT', textOnCap: '' });
+    await plain('Mahou', undefined, 22);
+    identified(ai);
+    const out = AnalyseResponse.parse(json(await call(body())));
+    expect(out.similar).toEqual([
+      { capId: three.capId, by: 'brand', hammingDistance: 40, matchingFields: 3 },
+      { capId: twoNear.capId, by: 'brand', hammingDistance: 30, matchingFields: 2 },
+      { capId: twoFar.capId, by: 'brand', hammingDistance: 64, matchingFields: 2 },
+    ]);
+
+    // A cap found by both rules (same brand and dHash in range) outranks a better-scored brand-only cap.
+    const both = await plain('Mahou', 'Roja', 15);
+    const again = AnalyseResponse.parse(json(await call(body())));
+    expect(again.similar?.[0]).toEqual({ capId: both.capId, by: 'brand', hammingDistance: 15, matchingFields: 0 });
+    expect(again.similar?.map((s) => s.capId)).toEqual([both.capId, three.capId, twoNear.capId]);
+    expect(new Set(again.similar?.map((s) => s.capId)).size).toBe(3); // no duplicates
+  });
+
+  it('[T-api-110] exclusions: a tombstoned cap, the re-identified capId and unknown brands are never listed', async () => {
+    const gone = await plain('Daura', 'Sin gluten', 15);
+    await repos.caps.softDelete(UID, { cap: gone }, makeHistory(gone.capId, 'deleted'));
+    const self = await plain('Daura', 'Marzen', 12);
+    const other = await plain('Daura', 'Lager', 40);
+    identified({ brand: 'Daura' });
+    const out = AnalyseResponse.parse(json(await call(body({ capId: self.capId }))));
+    expect(out.outcome).toBe('identified');
+    expect(out.similar?.map((s) => s.capId)).toEqual([other.capId]);
+
+    // ADR-014 §7: "Unknown" never matches another unreadable cap by brand (only by picture).
+    setRepositories((repos = createMemoryRepositories()));
+    await plain('Unknown', 'Roja', 40); // same (unknown) brand, other variant: not a step-3 duplicate either
+    await plain('Desconocida', undefined, 45);
+    const looksLike = await plain('N/A', 'Verde', 14);
+    identified({ brand: 'Unknown' });
+    const unk = AnalyseResponse.parse(json(await call(body())));
+    expect(unk.similar).toEqual([{ capId: looksLike.capId, by: 'dhash', hammingDistance: 14, matchingFields: 0 }]);
+  });
+
+  it('[T-api-111] unidentified (AI or useAi=false) lists only dhash candidates, with matchingFields 0; nothing similar → no similar', async () => {
+    const near = await plain('Mahou', 'Clásica', 12);
+    await plain('Mahou', 'Sin', 40);
+    const identify = fakeVision({ status: 'unidentified', aiModel: 'fake-model', suggestions: ['Mahou'] });
+    const ai = AnalyseResponse.parse(json(await call(body())));
+    expect(ai).toMatchObject({ outcome: 'unidentified', suggestions: ['Mahou'] });
+    expect(ai.similar).toEqual([{ capId: near.capId, by: 'dhash', hammingDistance: 12, matchingFields: 0 }]);
+    expect(identify).toHaveBeenCalledTimes(1);
+
+    const off = AnalyseResponse.parse(
+      json(await call(body({ useAi: false, known: { brand: 'Mahou', variant: 'Roja' } }))),
+    );
+    expect(off.outcome).toBe('unidentified');
+    expect(off.similar).toEqual([{ capId: near.capId, by: 'dhash', hammingDistance: 12, matchingFields: 0 }]);
+    expect(identify).toHaveBeenCalledTimes(1); // useAi=false never calls the adapter
+
+    const none = json<AnalyseResponse>(await call(body({ useAi: false, dhash: flip(TOP, 63) })));
+    expect(none).toEqual({ scanId: expect.any(String), outcome: 'unidentified', suggestions: [] });
+  });
+
+  it('[T-api-112] logs carry the scan id and similar cap ids only, never field values', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const daura = await plain('Daura', 'Sin gluten', 25, { producer: 'Damm Secret Producer' });
+    identified({ brand: 'DAURA', producer: 'Damm Secret Producer' });
+    await call(body());
+    const all = info.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
+    expect(all).toContain(daura.capId);
+    for (const v of ['Daura', 'DAURA', 'Sin gluten', 'Damm Secret Producer']) expect(all).not.toContain(v);
   });
 });
