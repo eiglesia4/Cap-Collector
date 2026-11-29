@@ -166,6 +166,9 @@ export async function analyse(deps: AnalyseDeps, uid: string, req: AnalyseReques
   // Step 3 over GSI2 for a given brand + variant, limited to this user's live caps (minus the re-identified cap).
   const mine = new Map(hashes.map((h) => [h.capId, h]));
   const brandMatch = async (brand: string, variant: string | undefined) => {
+    // CAP-134 (ADR-014 §7): an unreadable brand ("Unknown", "Desconocida", "?", "") never matches another by name,
+    // whether it came from `known` or from the adapter; such caps still match by picture in step 1.
+    if (isUnknownBrand(brand)) return undefined;
     const hit = (await repos.caps.listGsi2(brand, variant)).find(
       (e) => mine.has(e.capId) && sameVariant(e.variant, variant),
     );
