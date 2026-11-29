@@ -31,6 +31,11 @@ import {
   AnalyseResponse,
   SimilarCap,
   isUnknownBrand,
+  EXTRACT_TEXT_MAX,
+  ExtractTextRequest,
+  ExtractTextResponse,
+  extractTextInstructions,
+  repairMojibake,
   Cap,
   CapHistory,
   CapInput,
@@ -213,6 +218,7 @@ describe('shared contracts', () => {
       '/caps/{capId}/location',
       '/scans/analyse',
       '/scans',
+      '/extract/text',
       '/albums',
       '/albums/{albumId}',
       '/albums/{albumId}/sheets/{sheet}',
@@ -387,7 +393,7 @@ describe('shared contracts v0.6 (CAP-119)', () => {
 
 describe('shared contracts v0.8 (CAP-131)', () => {
   it('[T-shared-012] v0.8: AnalyseResponse.similar — SimilarCap by brand|dhash, at most 3, optional (ADR-014)', () => {
-    expect(CONTRACTS_VERSION).toBe('0.8.0');
+    expect(CONTRACTS_VERSION >= '0.8.0').toBe(true);
     const scanId = '01KAAAAAAAAAAAAAAAAAAAAAAA';
     const capId = '01KBBBBBBBBBBBBBBBBBBBBBBB';
     expect(AnalyseResponse.parse({ scanId, outcome: 'identified' }).similar).toBeUndefined();
@@ -422,5 +428,26 @@ describe('shared contracts v0.8 — unknown brands (CAP-131)', () => {
     ])
       expect(isUnknownBrand(b)).toBe(true);
     for (const b of ['Daura', 'Bliss', 'Mahou', 'Unknown Mortal Orchestra']) expect(isUnknownBrand(b)).toBe(false);
+  });
+});
+
+describe('shared contracts v0.9 (CAP-136)', () => {
+  it('[T-shared-014] v0.9: POST /extract/text route, ExtractText request/response, prompt, repairMojibake (ADR-015)', () => {
+    expect(CONTRACTS_VERSION).toBe('0.9.0');
+    expect(
+      ROUTES.some((r) => r.method === 'POST' && r.path === '/extract/text' && r.handler === 'extract-text' && r.auth),
+    ).toBe(true);
+    expect(ExtractTextRequest.safeParse({ text: 'Marca: Del Río', language: 'es' }).success).toBe(true);
+    expect(ExtractTextRequest.safeParse({ text: '   ' }).success).toBe(false);
+    expect(ExtractTextRequest.safeParse({ text: 'x'.repeat(EXTRACT_TEXT_MAX + 1) }).success).toBe(false);
+    expect(ExtractTextRequest.safeParse({ text: 'a', extra: 1 }).success).toBe(false);
+    const r = ExtractTextResponse.parse({ fields: { brand: 'Cerveza Del Río', country: 'ES' }, aiModel: 'm' });
+    expect(r.confidence).toEqual({});
+    expect(extractTextInstructions('es')).toContain('in Spanish');
+    expect(extractTextInstructions('en')).toContain('never translate them');
+    // ADR-015 §3: the owner's Gemini text.
+    expect(repairMojibake('Cerveza Del RÃ­o, EspaÃ±a')).toBe('Cerveza Del Río, España');
+    expect(repairMojibake('Cerveza Del Río')).toBe('Cerveza Del Río');
+    expect(repairMojibake('Ã and a ☃')).toBe('Ã and a ☃');
   });
 });

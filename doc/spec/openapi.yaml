@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CapCollector API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Contract between `app/` and `api/` (CAP-12 v0.1 → CAP-26 v0.2). Owned by the architect; changes are new versions.
     Request/response bodies are the zod schemas of `@capcollector/shared` — the `components.schemas` below name
@@ -12,6 +12,7 @@ info:
     v0.3 (CAP-76): `brand` filter on `GET /caps`, `SheetPocket.thumbUrl` (both backward-compatible; no new routes).
     v0.4 (CAP-95): optional `AnalyseRequest.language`, language-aware AI instructions (no new routes).
     v0.5 (CAP-107, ADR-011): `POST /auth/google` (`GoogleSignInRequest`), same `Session` as `/auth/apple`.
+    v0.9 (CAP-136, ADR-015): POST /extract/text (ExtractTextRequest/Response) — another AI's prose → our fields.
     v0.8 (CAP-131, ADR-014): optional `AnalyseResponse.similar` (`SimilarCap[]`).
     v0.7 (CAP-125, ADR-013): no schema change; Apple and Google sign-ins also resolve the uid by verified e-mail (`account-emails`).
     v0.6 (CAP-119, ADR-012): no route change; `shared` adds the multi-import prompt, template and limits (exchange.md § Multi-import).
@@ -235,6 +236,21 @@ paths:
         '422': { description: validation error }
         '503': { description: AI unavailable — client falls back to manual / exchange }
 
+  /extract/text:
+    post:
+      tags: [scans]
+      summary: Another AI's prose → our cap fields (text only, our guide) — v0.9, ADR-015
+      description: |
+        The client repairs broken encoding (`repairMojibake`) and posts the text (1–4000 chars). The API asks the same
+        Bedrock model as /scans/analyse with `extractTextInstructions(language)`, text only, and normalises the answer
+        like an exchange answer (`normaliseResponseFields`). Nothing is stored; the text is never logged. The app shows
+        the fields as tickable suggestions (never overwriting without a tick).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ExtractTextRequest' } } } }
+      responses:
+        '200': { description: fields, content: { application/json: { schema: { $ref: '#/components/schemas/ExtractTextResponse' } } } }
+        '422': { description: validation error (empty or over 4000 characters) }
+        '503': { description: AI unavailable }
+
   /scans:
     get:
       tags: [scans]
@@ -387,6 +403,8 @@ components:
     AnalyseRequest: { description: 'zod `AnalyseRequest` (scan.ts)', type: object }
     AnalyseResponse: { description: 'zod `AnalyseResponse` (scan.ts)', type: object }
     Scan: { description: 'zod `Scan` (scan.ts)', type: object }
+    ExtractTextRequest: { description: 'zod `ExtractTextRequest` (extract.ts, v0.9)', type: object }
+    ExtractTextResponse: { description: 'zod `ExtractTextResponse` (extract.ts, v0.9)', type: object }
     Album: { description: 'zod `Album` (album.ts)', type: object }
     AlbumInput: { description: 'zod `AlbumInput` (album.ts)', type: object }
     SheetView: { description: 'zod `SheetView` (album.ts)', type: object }

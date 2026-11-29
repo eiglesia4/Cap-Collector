@@ -42,6 +42,8 @@ export const ROUTES: readonly RouteDef[] = [
   r('POST', '/scans/analyse', 'scans-analyse'),
   r('GET', '/scans', 'scans-list'),
 
+  r('POST', '/extract/text', 'extract-text'),
+
   r('GET', '/albums', 'albums-list'),
   r('POST', '/albums', 'albums-create'),
   r('PATCH', '/albums/{albumId}', 'albums-patch'),
