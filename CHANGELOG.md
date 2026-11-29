@@ -96,6 +96,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-139: "Pegar texto de otra IA" in the cap form (edit, manual entry, AI review): the paste is repaired (mojibake), sent to `/extract/text`, and comes back as tickable per-field suggestions; nothing is overwritten without a tick, notes are appended, and Edit records `external:pasted` (T-app-279…285).
 - CAP-138: `POST /extract/text` wired: Lambda `extract-text` with the JWT authorizer, `bedrock:InvokeModel` on the scans-analyse model only, 20 s, 30-day logs, no table or S3 (T-infra-061).
 - CAP-137: `POST /extract/text` handler: another AI's prose → our fields through a text-only Bedrock call with our guide, normalised like an exchange answer; nothing stored, the text is never logged (T-api-115…120).
 - CAP-136: ADR-015 "Paste from another AI" spec; shared v0.9.0 (`ExtractTextRequest`/`Response`, `extractTextInstructions`, per-run `repairMojibake`, route `POST /extract/text`), openapi, SCREENS (T-shared-014).
