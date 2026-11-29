@@ -129,6 +129,14 @@ export const WIRING: Readonly<Record<string, Wiring>> = {
   },
   'scans-list': T,
 
+  // CAP-138 (ADR-015): extract-text sends pasted prose to the same Bedrock model as scans-analyse, text only. It
+  // stores and reads nothing, so it has no table or S3 grant; default 256 MB, 20 s like scans-analyse.
+  'extract-text': {
+    grants: ['bedrock'],
+    config: ['bedrockModelId'],
+    timeoutSeconds: 20,
+  },
+
   'albums-list': T,
   'albums-create': T,
   'albums-patch': T,
