@@ -9,7 +9,7 @@ export const DEFAULT_MATERIAL: Material = 'steel';
 export const DEFAULT_CLOSURE: Closure = 'pry-off';
 
 /** How a value the user did not type got into a field. */
-export type Mark = 'default' | 'guessed';
+export type Mark = 'default' | 'guessed' | 'pasted';
 
 /** Today as the form's `acquiredOn` value (`YYYY-MM-DD`, the device's local date). */
 export function localDate(now: Date): string {

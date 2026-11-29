@@ -40,6 +40,9 @@
 // CAP-133 (ADR-014 §3): "¿Ya la tienes?" above the form for the answer's `similar` caps — in AI review and after
 // "Identify with AI". "Es esta" opens Already in collection for that cap as a `duplicate` answer would (the form's
 // values kept as the scan context's draft); "Es otra" hides the banner and Save is unchanged.
+// CAP-139 (ADR-015 §4): "Pegar texto de otra IA" in every mode — the sheet's ticked suggestions fill the form, marked
+// "from pasted text — check"; ticked notes are appended. Nothing is saved until Save; in edit, a PATCH that carries
+// something still as pasted is authored `external:pasted`. A new cap keeps the capture's source.
 import {
   AnalyseResponse,
   Cap,
@@ -106,12 +109,14 @@ import { invalidateCollection } from '../collection/state.js';
 import { markReviewed } from '../exchange/continue.js';
 import { capImage } from '../components/cap-tile.js';
 import { ConfirmSheet } from '../components/confirm-sheet.js';
+import { PasteTextSheet } from '../components/paste-text-sheet.js';
 import { SimilarBanner } from '../components/similar-banner.js';
+import { PASTED_SOURCE } from '../capture/paste.js';
 import { CropCheckSheet, type CropCheckDeps } from '../components/crop-check.js';
 import { proposeLocation } from '../components/place-sheet.js';
 import { showToast } from '../components/toast.js';
 import { clockOf, type AppContext, type Screen } from '../context.js';
-import { searchCountries } from '../i18n/countries.js';
+import { countryName, searchCountries } from '../i18n/countries.js';
 import { t, type MessageKey } from '../i18n/i18n.js';
 import { CLOSURE_LABEL, CONDITION_LABEL, MATERIAL_LABEL, TYPE_LABEL } from '../i18n/labels.js';
 import type { CapPhoto } from '../images/resize.js';
@@ -466,14 +471,11 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
       fieldEl?.classList.toggle('field--unsure', isUnsure);
       fieldEl?.classList.toggle('field--default', mark === 'default');
       fieldEl?.classList.toggle('field--guessed', mark === 'guessed');
+      fieldEl?.classList.toggle('field--pasted', mark === 'pasted');
       const suggestion = options.ai?.suggestions.find((s) => s.field === name && values[name] !== s.value);
       if (mark) {
         hint.replaceChildren(
-          h(
-            'span',
-            { class: 'unsure-label', attrs: { 'data-mark': mark } },
-            t(mark === 'default' ? 'form.markDefault' : 'form.markGuessed'),
-          ),
+          h('span', { class: 'unsure-label', attrs: { 'data-mark': mark } }, t(MARK_LABEL[mark])),
           confirmButton(name),
         );
       } else if (isUnsure) {
@@ -927,7 +929,8 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
     const doubtful = unsureFields(response.confidence);
     for (const name of AI_FIELDS) {
       const value = fromAi[name];
-      if (value === '' || touched.has(name) || (values[name] !== '' && !marks.has(name))) continue;
+      const mark = marks.get(name);
+      if (value === '' || touched.has(name) || (values[name] !== '' && (!mark || mark === 'pasted'))) continue;
       setValue(name, value);
       marks.delete(name);
       if (doubtful.has(name)) unsure.set(name, doubtful.get(name));
@@ -970,6 +973,51 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
     renderHints();
     showErrors();
   }
+
+  // ── "Pegar texto de otra IA" (CAP-139, ADR-015 §4) ──
+  /** What a paste put in each field, and the notes it left: the PATCH's `external:pasted` while still there. */
+  const pasted = new Map<AiField, string>();
+  let pastedNotes: string | null = null;
+  async function pasteText(): Promise<void> {
+    const applied = await PasteTextSheet(ctx, el, {
+      values,
+      label: (name) => t(LABEL[name]),
+      display: (name, value) => (name === 'country' ? countryName(value) : displayValue(name, value)),
+    });
+    if (!applied) return;
+    for (const [name, value] of Object.entries(applied.fields) as [AiField, string][]) {
+      setValue(name, value);
+      changed(name);
+      marks.set(name, 'pasted');
+      pasted.set(name, value);
+    }
+    if (applied.notes !== undefined) {
+      const merged = appendNotes(values.notes, applied.notes, notesHeader(PASTED_SOURCE, localDate(clockOf(ctx))));
+      if (merged) {
+        values.notes = merged.text;
+        const control = controls.get('notes');
+        if (control) control.value = merged.text;
+        changed('notes');
+        renderNotesFit();
+        pastedNotes = merged.text;
+      }
+    }
+    renderHints();
+    showErrors();
+  }
+  const pasteButton = h(
+    'button',
+    {
+      class: 'button button--secondary',
+      attrs: { type: 'button', 'data-action': 'paste-text' },
+      on: { click: () => void pasteText() },
+    },
+    t('paste.button'),
+  );
+  /** A PATCH still carrying a pasted value (or the pasted notes) is authored by the paste (ADR-015 §4). */
+  const fromPaste = (patch: Record<string, unknown>): boolean =>
+    [...pasted].some(([name, value]) => name in patch && values[name] === value) ||
+    (pastedNotes !== null && 'notes' in patch && values.notes === pastedNotes);
 
   // ── Buttons and save ──
   const saveButton = h(
@@ -1037,6 +1085,7 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
         ) {
           patch.source = options.ai.source;
         }
+        if (fromPaste(patch)) patch.source = PASTED_SOURCE;
         saved = await ctx.api.request(`/caps/${encodeURIComponent(cap.capId)}`, {
           method: 'PATCH',
           body: patch,
@@ -1314,6 +1363,7 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
       exportLink &&
       h('section', { class: 'form-section ai-actions' }, h('div', { class: 'ai-buttons' }, exportLink)),
     h('section', { class: 'form-section' }, photoBox),
+    h('section', { class: 'form-section paste-actions' }, pasteButton),
     h(
       'section',
       { class: 'form-section' },
@@ -1404,6 +1454,12 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
 }
 
 /** A field value as shown in a hint: enum labels, the rest as typed. */
+const MARK_LABEL: Readonly<Record<Mark, MessageKey>> = {
+  default: 'form.markDefault',
+  guessed: 'form.markGuessed',
+  pasted: 'form.markPasted',
+};
+
 function displayValue(field: ValueField, value: string): string {
   if (field === 'type') return t(TYPE_LABEL[value as CapType]);
   if (field === 'material') return t(MATERIAL_LABEL[value as Material]);
