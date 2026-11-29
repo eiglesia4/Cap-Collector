@@ -96,6 +96,9 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-138: `POST /extract/text` wired: Lambda `extract-text` with the JWT authorizer, `bedrock:InvokeModel` on the scans-analyse model only, 20 s, 30-day logs, no table or S3 (T-infra-061).
+- CAP-137: `POST /extract/text` handler: another AI's prose → our fields through a text-only Bedrock call with our guide, normalised like an exchange answer; nothing stored, the text is never logged (T-api-115…120).
+- CAP-136: ADR-015 "Paste from another AI" spec; shared v0.9.0 (`ExtractTextRequest`/`Response`, `extractTextInstructions`, per-run `repairMojibake`, route `POST /extract/text`), openapi, SCREENS (T-shared-014).
 - CAP-135: the multi-import summary is a responsive grid of tiles with square, round thumbnails (no more stretched ellipses in Safari); an unknown brand is never sent as `known` and skips the brand + variant check (T-app-270…272).
 - CAP-134: `/scans/analyse` never matches unknown brands ("Unknown", "Desconocida", "?"…) by name, on the `known` path or on the AI answer; dHash matching is unchanged (T-api-113, T-api-114).
 - CAP-133: "¿Ya la tienes?" banner on AI review and after Identify with AI: up to 3 similar caps with photo, brand · variant, location code and short ID; Es esta → Already in collection, Es otra hides it. Already in collection shows the code and short ID (T-app-273…278).
