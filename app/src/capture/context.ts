@@ -4,6 +4,7 @@
 // Manual entry CAP-25) read it; closing the modal (Cancel, Retake, Discard, Save) clears it. Never persisted.
 import type { AnalyseResponse, ImageRef, Source } from '@capcollector/shared';
 
+import type { FormValues } from '../cap/form-model.js';
 import type { CapPhoto } from '../images/resize.js';
 
 export interface CapturedSide {
@@ -31,6 +32,11 @@ export interface CaptureSession {
    * Update / Discard go to the next item instead of Detail. `placeAsYouGo` false → saved without a location.
    */
   readonly batch?: { readonly batchId: string; readonly index: number; readonly placeAsYouGo: boolean };
+  /**
+   * Manual entry's "Identify with AI" (CAP-130): what the form held when the photo turned out to be a duplicate, so
+   * Back from Already in collection reopens the form as it was.
+   */
+  readonly draft?: FormValues;
 }
 
 export interface CaptureStore {

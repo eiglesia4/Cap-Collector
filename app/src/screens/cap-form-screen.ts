@@ -34,9 +34,13 @@
 // place the phone is at now (web: the last place used on this device), both marked "default — check" and never
 // flagging the cap. The place arrives after the form opens (once per form, once per batch) and does not overwrite
 // what the user typed meanwhile; a saved `acquiredWhere` becomes the device's last place used.
+// CAP-130 (SCREENS.md #5): Manual entry's "Identify with AI" on a top photo picked here — dHash first, so a duplicate
+// opens Already in collection (Back reopens this form from the scan context's draft); otherwise the AI fills only the
+// fields the user has not typed, and Save carries `bedrock:<model>`. One call per photo.
 import {
   AnalyseResponse,
   Cap,
+  Source,
   CapType as CapTypeEnum,
   Closure as ClosureEnum,
   Condition as ConditionEnum,
@@ -79,8 +83,10 @@ import { guessType, localDate, newCapDefaults, type Mark } from '../capture/defa
 import { appendNotes, NOTES_MAX, notesHeader } from '../exchange/append-notes.js';
 import { defaultPlace, rememberPlace } from '../capture/place.js';
 import { scanSource } from '../capture/duplicate.js';
-import { analyseBody, routeFor } from '../capture/flow.js';
+import { analyseBody, manualEntryPath, OUTCOME_PATHS, routeFor } from '../capture/flow.js';
+import { newUlid } from '../capture/ulid.js';
 import {
+  AI_FIELDS,
   isAiField,
   knownFromValues,
   refill,
@@ -276,6 +282,8 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
   };
   /** Hashes of the photos picked in this form (CAP-93). */
   const picked: PickedHashes = {};
+  /** The prepared photos picked in this form, for "Identify with AI" (CAP-130). */
+  const pickedPhotos: Partial<Record<Side, CapPhoto>> = {};
   // A capture's photos are still in memory: preview them from their blobs.
   if (scan?.top?.ref) slots.top.preview = objectUrl(scan.top.photo.blob);
   if (scan?.underside?.ref) slots.underside.preview = objectUrl(scan.underside.photo.blob);
@@ -721,6 +729,7 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
         ),
       native ? pickButton('camera', 'form.takePhoto') : null,
       pickButton('library', native ? 'form.choosePhoto' : 'form.uploadPhoto'),
+      side === 'top' && identifyButton(),
       side === 'top' && errorSlot('top'),
     );
   }
@@ -768,6 +777,7 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
       const ref = await uploadImage(ctx.api, side, slot.pending, options.put);
       images[side] = ref;
       picked[side] = { key: ref.key, dhash: slot.pending.dhash };
+      pickedPhotos[side] = slot.pending;
       slot.pending = null;
       slot.state = 'idle';
       if (side === 'top') delete serverErrors.top;
@@ -776,6 +786,155 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
       slot.error = t('form.uploadFailed');
     }
     renderPhotos();
+  }
+
+  // ── Identify with AI (CAP-130, SCREENS.md #5) ──
+  // Manual entry with a top photo picked here: the same check as Scan on that photo (dHash first, ADR-004), then the
+  // AI fills only what the user has not typed. One call per photo.
+  let identifying = false;
+  /** Key of the top photo already identified: the button stays disabled until the photo changes. */
+  let identifiedKey: string | null = null;
+  /** What Save adds after an `identified` answer, while that photo is still the top one. */
+  let aiProvenance: { key: string; values: Record<string, string | number> } | null = null;
+  const identifyStatus = h('p', { class: 'muted', attrs: { role: 'status', 'data-status': 'identify' } });
+  identifyStatus.hidden = true;
+  const sayIdentify = (key: MessageKey | null, role = 'status') => {
+    identifyStatus.textContent = key === null ? '' : t(key);
+    identifyStatus.hidden = key === null;
+    identifyStatus.setAttribute('role', role);
+  };
+
+  const identifiable = () =>
+    mode === 'empty' &&
+    picked.top !== undefined &&
+    images.top?.key === picked.top.key &&
+    pickedPhotos.top !== undefined &&
+    slots.top.state === 'idle';
+
+  function identifyButton(): Child {
+    if (!identifiable()) return false;
+    const offline = globalThis.navigator?.onLine === false;
+    const done = identifiedKey !== null && identifiedKey === images.top?.key;
+    return h(
+      'div',
+      { class: 'identify' },
+      h(
+        'button',
+        {
+          class: 'button button--secondary button--small',
+          attrs: {
+            type: 'button',
+            'data-action': 'identify',
+            disabled: identifying || done || offline,
+            ...(identifying ? { 'aria-busy': 'true' } : {}),
+          },
+          on: { click: () => void identify() },
+        },
+        t(done ? 'form.identified' : identifying ? 'form.identifying' : 'form.identify'),
+      ),
+      offline && h('p', { class: 'muted', attrs: { 'data-offline': '' } }, t('form.identifyOffline')),
+      identifyStatus,
+    );
+  }
+
+  async function identify(): Promise<void> {
+    const top = pickedPhotos.top;
+    const topRef = images.top;
+    if (!identifiable() || identifying || !top || !topRef) return;
+    const underside =
+      picked.underside && images.underside?.key === picked.underside.key ? pickedPhotos.underside : undefined;
+    const session: CaptureSession = {
+      scanId: newUlid(),
+      useAi: true,
+      top: { photo: top, ref: topRef },
+      ...(underside && images.underside ? { underside: { photo: underside, ref: images.underside } } : {}),
+    };
+    const body = { ...analyseBody(session), known: knownFromValues(values, touched), useAi: true };
+    identifying = true;
+    sayIdentify(null);
+    renderPhotos();
+    let response: AnalyseResponse;
+    try {
+      response = await ctx.api.request('/scans/analyse', { method: 'POST', body, schema: AnalyseResponse });
+    } catch (error) {
+      identifying = false;
+      const unavailable = (error instanceof ProblemError || error instanceof HttpError) && error.status === 503;
+      renderPhotos();
+      sayIdentify(unavailable ? 'scan.aiUnavailable' : 'form.identifyFailed', 'alert');
+      return;
+    }
+    identifying = false;
+    identifiedKey = topRef.key;
+    if (response.outcome === 'duplicate') {
+      // Already in collection, as from Scan. Back lands on this form again: the scan context keeps its photos and
+      // what was typed, and the history entry is the scan's manual entry (`/new?scanId=`).
+      ctx.capture.start({ ...session, response, draft: { ...values, tags: [...values.tags] } });
+      globalThis.history?.replaceState(null, '', manualEntryPath(session.scanId));
+      releasePreviews();
+      return ctx.navigate(OUTCOME_PATHS.duplicate);
+    }
+    if (response.outcome === 'identified' && response.fields) {
+      fillFromAi(response);
+      sayIdentify('form.identifyFilled');
+    } else {
+      sayIdentify('form.identifyNone');
+      if (response.suggestions.length > 0) showSuggestions([...response.suggestions]);
+    }
+    renderPhotos();
+  }
+
+  /**
+   * An `identified` answer fills only what the user has not typed (empty, or still one of our defaults / guesses),
+   * marked unsure as in AI review; then the same defaults as any new cap (CAP-124) for what is still empty.
+   */
+  function fillFromAi(response: AnalyseResponse): void {
+    const fields = response.fields ?? {};
+    const fromAi = valuesFromFields(fields);
+    const doubtful = unsureFields(response.confidence);
+    for (const name of AI_FIELDS) {
+      const value = fromAi[name];
+      if (value === '' || touched.has(name) || (values[name] !== '' && !marks.has(name))) continue;
+      setValue(name, value);
+      marks.delete(name);
+      if (doubtful.has(name)) unsure.set(name, doubtful.get(name));
+    }
+    const given = (v: string) => (v === '' ? undefined : v);
+    const defaults = newCapDefaults(
+      {
+        acquiredOn: values.acquiredOn || localDate(clockOf(ctx)),
+        ...(values.year !== '' ? { year: Number(values.year) } : {}),
+        ...(given(values.material) ? { material: values.material as Material } : {}),
+        ...(given(values.closure) ? { closure: values.closure as Closure } : {}),
+        ...(given(values.type) ? { type: values.type as CapType } : {}),
+        // The place has its own async default in this form (CAP-100); only the field defaults are re-applied here.
+        acquiredWhere: values.acquiredWhere || 'pending',
+      },
+      {
+        now: clockOf(ctx),
+        text: [values.brand, values.producer, values.description, fields.textOnCap ?? ''].join(' '),
+      },
+    );
+    for (const name of ['year', 'type', 'material', 'closure'] as const) {
+      const value = defaults.values[name];
+      if (value === undefined) continue;
+      setValue(name, String(value));
+      const mark = defaults.marks.get(name);
+      if (mark) marks.set(name, mark);
+    }
+    const model = response.aiModel;
+    const source = model !== undefined ? Source.safeParse(`bedrock:${model}`) : undefined;
+    const brand = response.confidence?.brand;
+    aiProvenance = {
+      key: images.top?.key ?? '',
+      values: {
+        ...(source?.success ? { source: source.data } : {}),
+        ...(model !== undefined ? { aiModel: model } : {}),
+        ...(brand !== undefined ? { aiConfidence: brand } : {}),
+        ...(fields.textOnCap !== undefined ? { textOnCap: fields.textOnCap } : {}),
+      },
+    };
+    renderHints();
+    showErrors();
   }
 
   // ── Buttons and save ──
@@ -864,6 +1023,8 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
           ...(scan ? scanFields(scan, images) : {}),
           ...pickedFields(picked, images),
           ...(mode === 'ai-prefilled' && scan ? reviewProvenance(scan) : {}),
+          // CAP-130: identified with AI from this form, and that photo is still the top one.
+          ...(aiProvenance && images.top?.key === aiProvenance.key ? aiProvenance.values : {}),
           ...extra,
           ...(placeIn ? { location: wireLocation(placeIn) } : {}),
         };
@@ -1228,8 +1389,10 @@ export const NewCapScreen: Screen = (ctx, route) => {
   }
   // "It's a variant" from Already in collection (CAP-42): only for the cap this scan matched.
   const variantOf = route.query.variantOf;
-  if (variantOf === undefined || scan.response?.match?.capId !== variantOf)
-    return CapForm(ctx, { mode: 'empty', scan });
+  if (variantOf === undefined || scan.response?.match?.capId !== variantOf) {
+    // CAP-130: back from Already in collection after "Identify with AI": the form as it was left.
+    return CapForm(ctx, { mode: 'empty', scan, ...(scan.draft ? { prefill: scan.draft } : {}) });
+  }
   const fields = scan.response.fields ?? {};
   const notes = scan.exchange?.notes;
   return CapForm(ctx, {
