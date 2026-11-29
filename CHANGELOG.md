@@ -96,6 +96,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-130: Manual entry has "Identificar con IA" once a top photo is uploaded: one `/scans/analyse` per photo; a duplicate opens Already in collection and Back restores the form; otherwise the AI fills only untouched fields, then the new-cap defaults; Save records `bedrock:<model>` (T-app-264…269).
 - CAP-131: ADR-014 "¿Ya la tienes?" spec — `/scans/analyse` returns up to 3 `similar` caps (same normalised brand with any variant, or dHash within 2 × threshold), ranked by matching fields; unknown brands never match by brand (`isUnknownBrand`, exchange.md § Multi-import step 7). shared v0.8.0 (`SimilarCap`, optional `AnalyseResponse.similar`), openapi, SCREENS #3/#4 (T-shared-012, T-shared-013).
 - CAP-129: SCREENS #5 spec — "Identify with AI" in Manual entry once a top photo is attached: dHash first (near-match → Already in collection, no AI), otherwise the AI fills only empty fields.
 - CAP-128: Sign in with Apple requests the e-mail scope (iOS plugin and web popup); a refused sign-in shows the sub and the e-mail, each with a copy button and the setting it goes in. `app/README.md` explains the one-time Share/Hide choice and how to revoke (T-app-261…263).
