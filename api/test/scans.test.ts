@@ -480,3 +480,53 @@ describe('scans: similar caps — "do you already have it?" (CAP-132, ADR-014)',
     for (const v of ['Daura', 'DAURA', 'Sin gluten', 'Damm Secret Producer']) expect(all).not.toContain(v);
   });
 });
+
+describe('scans: unknown brands never match by name (CAP-134, ADR-014 §7)', () => {
+  it('[T-api-113] useAi=false + known brand "Unknown" (or Desconocida, ?, empty) vs a stored unknown cap, far dHash → unidentified, not duplicate', async () => {
+    for (const stored of ['Unknown', 'Desconocida', '?'])
+      await storeCap({ brand: stored, variant: undefined, dhash: flip(TOP, 40) });
+    const identify = fakeVision();
+    // An empty `known.brand` is refused by the contract (422) before reaching the check.
+    expect((await call(body({ useAi: false, known: { brand: '' } }))).statusCode).toBe(422);
+    for (const brand of ['Unknown', 'unknown', 'Desconocida', '?', ' N/A ']) {
+      const out = json<AnalyseResponse>(await call(body({ useAi: false, known: { brand } })));
+      expect(out, brand).toMatchObject({ outcome: 'unidentified' });
+      expect(out).not.toHaveProperty('match');
+    }
+    expect(identify).not.toHaveBeenCalled();
+    expect((await scans()).every((s) => s.outcome === 'unidentified' && !s.match)).toBe(true);
+  });
+
+  it('[T-api-114] AI answer brand "Unknown" vs a stored "Unknown" → identified; a real brand still matches by name; a dHash near-match on an unknown cap is still duplicate by dhash', async () => {
+    await storeCap({ brand: 'Unknown', variant: undefined, dhash: flip(TOP, 40) });
+    const identify = fakeVision({ status: 'identified', aiModel: 'fake-model', fields: { brand: 'Unknown' } });
+    const unk = json<AnalyseResponse>(await call(body()));
+    expect(unk).toMatchObject({ outcome: 'identified', fields: { brand: 'Unknown' } });
+    expect(unk).not.toHaveProperty('match');
+
+    // Regression: a real brand + variant still matches by name.
+    const mahou = await storeCap({ brand: 'Mahou', variant: 'Clásica', dhash: flip(TOP, 40) });
+    identify.mockResolvedValue({
+      status: 'identified',
+      aiModel: 'fake-model',
+      fields: { brand: 'MAHOU', variant: 'clasica' },
+    });
+    expect(json<AnalyseResponse>(await call(body()))).toMatchObject({
+      outcome: 'duplicate',
+      match: { capId: mahou.capId, by: 'brand' },
+    });
+    expect(
+      json<AnalyseResponse>(await call(body({ useAi: false, known: { brand: 'Mahou', variant: 'Clásica' } }))),
+    ).toMatchObject({
+      outcome: 'duplicate',
+      match: { capId: mahou.capId, by: 'brand' },
+    });
+
+    // A picture still matches a picture: an unknown cap within the threshold is a dhash duplicate.
+    const seen = await storeCap({ brand: 'Unknown', variant: undefined, dhash: flip(TOP, 5) });
+    expect(json<AnalyseResponse>(await call(body({ useAi: false, known: { brand: 'Unknown' } })))).toMatchObject({
+      outcome: 'duplicate',
+      match: { capId: seen.capId, by: 'dhash', hammingDistance: 5 },
+    });
+  });
+});
