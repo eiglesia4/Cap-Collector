@@ -12,6 +12,7 @@
 import {
   AnalyseResponse,
   Cap,
+  isUnknownBrand,
   MULTI_IMPORT_LIMITS,
   normaliseBrand,
   normaliseResponseFields,
@@ -286,7 +287,7 @@ async function importRow(
       scanId: deps.newId(),
       dhash: photo.dhash,
       imageKeys: { top: ref.key },
-      known: { ...answer.fields },
+      known: knownFor(answer.fields),
       useAi: false,
       language: language(),
     };
@@ -318,9 +319,20 @@ async function importRow(
 }
 
 /** ADR-012 §2: a live cap with the same normalised brand and variant (`GET /caps?brand=`); none for "Unknown". */
+/**
+ * `known` for the analyse call: the answer's fields, but never an unknown brand (CAP-135, ADR-014 §7): "Unknown" (or
+ * no brand) is not a brand, and sending it made two unreadable caps "the same". Its variant goes with it.
+ */
+export function knownFor(fields: PartialCapFields): PartialCapFields {
+  if (!isUnknownBrand(fields.brand)) return { ...fields };
+  const { brand: _brand, variant: _variant, ...rest } = fields;
+  return rest;
+}
+
 async function brandVariantMatch(api: ImportDeps['api'], fields: PartialCapFields): Promise<Cap | undefined> {
   const brand = fields.brand;
-  if (brand === undefined || normaliseBrand(brand) === '' || normaliseBrand(brand) === normaliseBrand(UNKNOWN_BRAND)) {
+  // No "possible duplicate" check for an unknown brand (CAP-135: shared `isUnknownBrand`, ADR-014 §7).
+  if (brand === undefined || isUnknownBrand(brand)) {
     return undefined;
   }
   const query = new URLSearchParams({ brand, limit: String(BRAND_CHECK_LIMIT) });

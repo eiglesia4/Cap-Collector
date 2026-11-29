@@ -157,30 +157,58 @@ pre.multi-import-text {
   text-align: right;
 }
 
-.multi-import-rows {
+.multi-import-grid {
+  /* CAP-135: a responsive grid of tiles (2 columns on a phone, as many as fit on the Mac), never stretched rows. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.multi-import-row {
+.multi-import-tile {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-line);
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  text-align: center;
 }
 
+/* Square and round like the Collection tiles; the cut-out is shown whole (contain), never distorted. */
 .multi-import-thumb {
-  width: 40px;
-  height: 40px;
+  display: block;
+  width: 100%;
+  max-width: 120px;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 50%;
+  object-fit: contain;
+  background: var(--color-line);
+}
+
+.multi-import-thumb--placeholder {
+  background: color-mix(in srgb, var(--color-line) 60%, transparent);
 }
 
 .multi-import-name {
-  flex: 1;
-  min-width: 8rem;
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: 14px;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.multi-import-reason {
+  font-size: 12px;
 }
 
 .multi-import-actions {

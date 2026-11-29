@@ -249,10 +249,10 @@ export function MultiImportSection(ctx: AppContext, options: MultiImportOptions)
     if (row.photo && typeof URL.createObjectURL === 'function') {
       const url = URL.createObjectURL(row.photo.blob);
       thumbs.push(url);
-      return h('img', { class: 'cap-thumb multi-import-thumb', attrs: { src: url, alt: '' } });
+      return h('img', { class: 'multi-import-thumb', attrs: { src: url, alt: '' } });
     }
     return h('span', {
-      class: 'cap-thumb cap-thumb--placeholder multi-import-thumb',
+      class: 'multi-import-thumb multi-import-thumb--placeholder',
       attrs: { 'aria-hidden': 'true' },
     });
   }
@@ -261,7 +261,7 @@ export function MultiImportSection(ctx: AppContext, options: MultiImportOptions)
     const state = row.status === 'pending' ? 'failed' : row.status;
     return h(
       'li',
-      { class: 'multi-import-row', attrs: { 'data-row': row.name, 'data-row-status': state } },
+      { class: 'multi-import-tile', attrs: { 'data-row': row.name, 'data-row-status': state } },
       thumb(row),
       h('span', { class: 'multi-import-name' }, row.title ?? row.name),
       h('span', { class: `chip chip--${state}`, attrs: { 'data-status-chip': state } }, t(STATUS_LABEL[state])),
@@ -302,7 +302,7 @@ export function MultiImportSection(ctx: AppContext, options: MultiImportOptions)
           h('dd', { attrs: { 'data-count': s } }, String(counts[s])),
         ]),
       ),
-      h('ul', { class: 'multi-import-rows' }, ...rows.map(rowView)),
+      h('ul', { class: 'multi-import-grid' }, ...rows.map(rowView)),
       h(
         'div',
         { class: 'multi-import-actions' },
