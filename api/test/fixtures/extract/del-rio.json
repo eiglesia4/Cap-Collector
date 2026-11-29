@@ -1,0 +1,16 @@
+{
+  "fields": {
+    "brand": "Cerveza Del Río",
+    "variant": "Cerveza Suave (Mexican Style)",
+    "producer": "Cervezas Arriaca S.L.U.",
+    "country": "España",
+    "type": "beer",
+    "material": null,
+    "closure": null,
+    "year": null,
+    "description": "Chapa de la cerveza Del Río, variedad Suave de estilo mexicano, elaborada por Arriaca en Guadalajara.",
+    "textOnCap": null
+  },
+  "confidence": { "brand": 0.8, "variant": 0.7, "producer": 0.85, "country": 0.9, "type": 0.8, "material": null },
+  "notes": "Fabricante de la chapa: Pelliconi. Elaborador en Yunquera de Henares (Guadalajara)."
+}
