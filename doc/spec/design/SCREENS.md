@@ -11,7 +11,7 @@ Live, tappable mockups (Claude Design canvas): https://claude.ai/artifact/GRR9uy
 | 2 | Scan (tab, full-screen) | camera with circular guide; single / batch; library; "Enter manually" |
 | 3 | AI review | pre-filled form, unsure fields highlighted; save / underside photo / ask again |
 | 4 | Already in collection | warning, side-by-side photos, opt-in field diff; update / variant / discard |
-| 5 | Manual entry | empty form, AI brand suggestions, "save flagged needs review" |
+| 5 | Manual entry | empty form, AI brand suggestions, "save flagged needs review". **Identify with AI** (2026-11-28, CAP-129): once a top photo is attached (crop-checked, ADR-010), a button runs the same check as Scan on that photo: dHash first → near-match opens Already in collection (Back returns to the form, values kept) with no AI call; otherwise the AI fills **only the empty fields**, marked as in AI review, and Save uses `source = bedrock:<model>`. Typed values are never overwritten. One call per photo: the button is disabled until the photo changes |
 | 6 | Cap detail | photos, chips, quantity/forTrade, fields, variants, history, location |
 | 7 | Album sheet | 6 × 7 grid mirroring the physical sheet; move / swap / sheet photo check; print |
 | 8 | A4 pocket inserts | print template with calibration square and reverse-side sample. "What to print" has three checkboxes, any combination (at least one): **Discs** (under the cap, double-sided) · **Inside labels Ø 25 mm** (go inside the cap; physical-link.md § Inside labels) · **Sheet index**. The preview counts each; the paper hint follows the choice (160 g double-sided for discs; plain paper single-sided for labels only) |
