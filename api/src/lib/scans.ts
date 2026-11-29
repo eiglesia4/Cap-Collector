@@ -4,7 +4,19 @@
 // user's live caps). Invariant (CLAUDE.md): the vision adapter is called ONLY when no stored hash is a near-match.
 // CAP-63: with `useAi: false` the brand re-check (step 3) still runs on `known.brand`/`known.variant`, so an answer
 // pasted from an external AI (ADR-007, CAP-45) gets the same server-side duplicate check.
-import { type AnalyseRequest, AnalyseResponse, Scan, type ScanOutcome, normaliseBrand } from '@capcollector/shared';
+// CAP-132 (ADR-014): every non-duplicate answer carries up to 3 `similar` caps ("do you already have it?"), from the
+// same brand with any variant and from dHash distances just over the threshold. No extra AI call; the Scan is unchanged.
+import {
+  type AnalyseRequest,
+  AnalyseResponse,
+  type Cap,
+  type CapFields,
+  Scan,
+  type ScanOutcome,
+  type SimilarCap,
+  isUnknownBrand,
+  normaliseBrand,
+} from '@capcollector/shared';
 import { z } from 'zod';
 
 import { ServiceUnavailable } from './errors.js';
@@ -60,6 +72,43 @@ export function nearestByHash(
     if (!best || distance < best.distance) best = { capId: h.capId, distance };
   }
   return best;
+}
+
+/** ADR-014 §1: at most this many `similar` candidates in an answer. */
+export const SIMILAR_MAX = 3;
+/** At most this many candidates' full caps are read to score them (per-cap gets; never a table scan). */
+export const SIMILAR_MAX_FETCH = 25;
+
+/** The identifying fields besides the brand that score a `similar` candidate (ADR-014 §1). */
+const SCORED_FIELDS = ['variant', 'producer', 'country', 'type', 'year', 'textOnCap'] as const;
+
+/** Normalised as GSI2 does; empty never matches. */
+const norm = (v: unknown) => (v === undefined || v === null ? '' : normaliseBrand(String(v)));
+
+/** How many of the scored fields of `cap` equal the AI's answer (ADR-014 §1). */
+export function matchingFields(cap: Partial<CapFields>, fields: Partial<CapFields>): number {
+  return SCORED_FIELDS.filter((f) => {
+    const a = norm(fields[f]);
+    return a !== '' && a === norm(cap[f]);
+  }).length;
+}
+
+interface Candidate extends SimilarCap {
+  both: boolean;
+}
+
+/** ADR-014 §1 order: found by both rules, then score desc, then distance asc, then capId (stable). */
+export function rankSimilar(candidates: readonly Candidate[]): SimilarCap[] {
+  return [...candidates]
+    .sort(
+      (a, b) =>
+        Number(b.both) - Number(a.both) ||
+        b.matchingFields - a.matchingFields ||
+        a.hammingDistance - b.hammingDistance ||
+        a.capId.localeCompare(b.capId),
+    )
+    .slice(0, SIMILAR_MAX)
+    .map(({ capId, by, hammingDistance, matchingFields }) => ({ capId, by, hammingDistance, matchingFields }));
 }
 
 export interface AnalyseDeps {
@@ -128,6 +177,52 @@ export async function analyse(deps: AnalyseDeps, uid: string, req: AnalyseReques
     return { capId: hit.capId, hammingDistance: d, by: 'brand' as const };
   };
 
+  // ADR-014: "do you already have it?" — `dhash` candidates (threshold < d ≤ 2 × threshold) for any non-duplicate
+  // outcome, plus `brand` candidates (same normalised brand, any variant, never an unknown brand — §7) once the AI has
+  // named a brand. Scored by the AI's other fields; only the candidates' caps are read.
+  const distanceTo = (capId: string) => {
+    const stored = mine.get(capId);
+    return nearestByHash(stored ? [stored] : [], req.dhash, req.dhashUnderside)?.distance ?? 64;
+  };
+  const similarOf = async (fields?: Partial<CapFields> & { brand: string }) => {
+    const byHash = new Map<string, number>();
+    for (const h of hashes) {
+      const d = distanceTo(h.capId);
+      if (d > threshold && d <= 2 * threshold) byHash.set(h.capId, d);
+    }
+    const byBrand = new Set<string>();
+    if (fields && !isUnknownBrand(fields.brand)) {
+      for (const e of await repos.caps.listGsi2(fields.brand)) if (mine.has(e.capId)) byBrand.add(e.capId);
+    }
+    const ids = [...new Set([...byBrand, ...byHash.keys()])];
+    if (ids.length === 0) return {};
+    const pre = ids
+      .map((capId) => ({
+        capId,
+        both: byBrand.has(capId) && byHash.has(capId),
+        d: byHash.get(capId) ?? distanceTo(capId),
+      }))
+      .sort((a, b) => Number(b.both) - Number(a.both) || a.d - b.d || a.capId.localeCompare(b.capId))
+      // SPEC-GAP CAP-132: ADR-014 scores every candidate; past SIMILAR_MAX_FETCH (a brand with dozens of variants) only
+      // the closest by image are read and scored, so a lookup never grows with the collection.
+      .slice(0, SIMILAR_MAX_FETCH);
+    const caps = fields
+      ? await Promise.all(pre.map((c) => repos.caps.get(uid, c.capId)))
+      : pre.map(() => undefined as Cap | undefined);
+    const candidates: Candidate[] = pre.map((c, i) => ({
+      capId: c.capId,
+      by: byBrand.has(c.capId) ? 'brand' : 'dhash',
+      hammingDistance: c.d,
+      matchingFields: fields && caps[i] ? matchingFields(caps[i], fields) : 0,
+      both: c.both,
+    }));
+    const similar = rankSimilar(candidates);
+    console.info(
+      JSON.stringify({ msg: 'analyse: similar caps', scanId: req.scanId, similar: similar.map((x) => x.capId) }),
+    );
+    return { similar };
+  };
+
   const known = req.known;
   // "AI off": duplicate checks only (dHash above, then brand + variant from `known` when given — CAP-63), then
   // manual / exchange. The adapter is never called on this path.
@@ -138,7 +233,7 @@ export async function analyse(deps: AnalyseDeps, uid: string, req: AnalyseReques
       return answer({ outcome: 'duplicate', match });
     }
     await store({ outcome: 'unidentified', aiCalled: false });
-    return answer({ outcome: 'unidentified', suggestions: [] });
+    return answer({ outcome: 'unidentified', suggestions: [], ...(await similarOf()) });
   }
 
   // Step 2 — the vision model.
@@ -159,7 +254,12 @@ export async function analyse(deps: AnalyseDeps, uid: string, req: AnalyseReques
   };
   if (result.status === 'unidentified') {
     await store({ outcome: 'unidentified', ...ai });
-    return answer({ outcome: 'unidentified', aiModel: result.aiModel, suggestions: result.suggestions.slice(0, 5) });
+    return answer({
+      outcome: 'unidentified',
+      aiModel: result.aiModel,
+      suggestions: result.suggestions.slice(0, 5),
+      ...(await similarOf()),
+    });
   }
 
   // Step 3 — normalised brand + variant re-check on the adapter's answer. `known` is only a prior: when the adapter
@@ -177,7 +277,13 @@ export async function analyse(deps: AnalyseDeps, uid: string, req: AnalyseReques
     return answer({ outcome, match, fields: result.fields, aiModel: result.aiModel, ...confidenceOf(result) });
   }
   await store({ outcome, ...ai });
-  return answer({ outcome, fields: result.fields, aiModel: result.aiModel, ...confidenceOf(result) });
+  return answer({
+    outcome,
+    fields: result.fields,
+    aiModel: result.aiModel,
+    ...confidenceOf(result),
+    ...(await similarOf(result.fields)),
+  });
 }
 
 const confidenceOf = (r: { confidence?: Record<string, number> }) => (r.confidence ? { confidence: r.confidence } : {});

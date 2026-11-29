@@ -111,6 +111,12 @@
 | T-api-104 | Google: unmapped sub + e-mail in account-emails → that uid; a google-identities sub wins; neither → 403 with the sub and the e-mail | api | `api/test/auth/account-emails.test.ts` |
 | T-api-105 | a uid only in account-emails can refresh; once it is nowhere, refresh is refused | api | `api/test/auth/account-emails.test.ts` |
 | T-api-106 | no e-mail (nor sub) reaches the logs; refusals log sub-not-allowed or email-not-mapped | api | `api/test/auth/account-emails.test.ts` |
+| T-api-107 | Edu's case: existing DAURA · Sin gluten, dHash over the threshold, AI says DAURA with no variant → identified with similar[0] = that cap by brand; the Scan is unchanged | api | `api/test/scans.test.ts` |
+| T-api-108 | dHash range: threshold < d ≤ 2 × threshold → by dhash; d > 2 × threshold not listed; d ≤ threshold stays duplicate with no similar | api | `api/test/scans.test.ts` |
+| T-api-109 | ranking: of 5 same-brand caps the 3 with most matching fields (normalised, empty never matches) come first; ties by distance; found by both rules first | api | `api/test/scans.test.ts` |
+| T-api-110 | exclusions: a tombstoned cap, the re-identified capId and unknown brands are never listed | api | `api/test/scans.test.ts` |
+| T-api-111 | unidentified (AI or useAi=false) lists only dhash candidates, with matchingFields 0; nothing similar → no similar | api | `api/test/scans.test.ts` |
+| T-api-112 | logs carry the scan id and similar cap ids only, never field values | api | `api/test/scans.test.ts` |
 | T-app-001 | renders the shell into the root element, replacing previous content | app | `app/test/app.test.ts` |
 | T-app-002 | routes paths to screens and keeps the bottom tab bar in sync (clicks, back, unknown → Collection) | app | `app/test/app.test.ts` |
 | T-app-003 | picks the web adapter in the browser and the Capacitor adapter when Capacitor.isNativePlatform() | app | `app/test/platform.test.ts` |
