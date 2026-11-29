@@ -45,7 +45,8 @@
 
 /* Defaults when unsure (CAP-98): a filled-in default or a text guess, same family as the unsure highlight. */
 .field--default .input,
-.field--guessed .input {
+.field--guessed .input,
+.field--pasted .input {
   border-color: var(--color-accent);
   border-style: dashed;
 }
@@ -131,4 +132,56 @@
 
 .duplicate-where:empty {
   display: none;
+}
+
+/* "Pegar texto de otra IA" (CAP-139, ADR-015 §4): the paste sheet and its tickable suggestions. */
+.paste-sheet {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.paste-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.paste-text {
+  width: 100%;
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.paste-count {
+  margin: 0;
+  text-align: end;
+  font-size: 0.85rem;
+}
+
+.paste-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paste-row .check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-2);
+  align-items: start;
+}
+
+.paste-label {
+  font-weight: 600;
+}
+
+.paste-change {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.paste-notes {
+  display: grid;
+  gap: var(--space-1);
 }
