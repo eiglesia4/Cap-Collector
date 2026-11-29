@@ -449,5 +449,10 @@ describe('shared contracts v0.9 (CAP-136)', () => {
     expect(repairMojibake('Cerveza Del RÃ­o, EspaÃ±a')).toBe('Cerveza Del Río, España');
     expect(repairMojibake('Cerveza Del Río')).toBe('Cerveza Del Río');
     expect(repairMojibake('Ã and a ☃')).toBe('Ã and a ☃');
+    // Per run (CAP-137 review): an intact "·" next to broken text doesn't block the repair.
+    expect(repairMojibake('Marca: Cerveza Del RÃ­o · Elaborador: Cervezas Arriaca (EspaÃ±a)')).toBe(
+      'Marca: Cerveza Del Río · Elaborador: Cervezas Arriaca (España)',
+    );
+    expect(repairMojibake('â€œPelliconiâ€\u009d')).toBe('“Pelliconi”');
   });
 });
