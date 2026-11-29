@@ -96,6 +96,10 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-135: the multi-import summary is a responsive grid of tiles with square, round thumbnails (no more stretched ellipses in Safari); an unknown brand is never sent as `known` and skips the brand + variant check (T-app-270…272).
+- CAP-134: `/scans/analyse` never matches unknown brands ("Unknown", "Desconocida", "?"…) by name, on the `known` path or on the AI answer; dHash matching is unchanged (T-api-113, T-api-114).
+- CAP-133: "¿Ya la tienes?" banner on AI review and after Identify with AI: up to 3 similar caps with photo, brand · variant, location code and short ID; Es esta → Already in collection, Es otra hides it. Already in collection shows the code and short ID (T-app-273…278).
+- CAP-132: `/scans/analyse` returns up to 3 `similar` caps on every non-duplicate outcome (same normalised brand with any variant, or dHash within 2 × threshold), ranked by matching fields; at most 25 candidates read, no extra AI call (T-api-107…112).
 - CAP-130: Manual entry has "Identificar con IA" once a top photo is uploaded: one `/scans/analyse` per photo; a duplicate opens Already in collection and Back restores the form; otherwise the AI fills only untouched fields, then the new-cap defaults; Save records `bedrock:<model>` (T-app-264…269).
 - CAP-131: ADR-014 "¿Ya la tienes?" spec — `/scans/analyse` returns up to 3 `similar` caps (same normalised brand with any variant, or dHash within 2 × threshold), ranked by matching fields; unknown brands never match by brand (`isUnknownBrand`, exchange.md § Multi-import step 7). shared v0.8.0 (`SimilarCap`, optional `AnalyseResponse.similar`), openapi, SCREENS #3/#4 (T-shared-012, T-shared-013).
 - CAP-129: SCREENS #5 spec — "Identify with AI" in Manual entry once a top photo is attached: dHash first (near-match → Already in collection, no AI), otherwise the AI fills only empty fields.
