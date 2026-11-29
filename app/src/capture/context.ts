@@ -37,6 +37,11 @@ export interface CaptureSession {
    * Back from Already in collection reopens the form as it was.
    */
   readonly draft?: FormValues;
+  /**
+   * "Es esta" on a similar cap (CAP-133, ADR-014 §3): the analyse answer the owner left for Already in collection,
+   * whose `response` is then that answer as a `duplicate` of the chosen cap. Back to AI review restores it.
+   */
+  readonly similarFrom?: AnalyseResponse;
 }
 
 export interface CaptureStore {
