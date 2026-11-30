@@ -12,3 +12,15 @@ The mark is a **copper crown cap seen from above**: 21 crimps, a radial copper g
 | `mark-on-dark.svg` | none | ground | Dark splash, dark surfaces |
 
 Rules: no text inside the icon; keep the square opaque (App Store). Don't recolour the copper. Below 24 px, use `icon-light.svg`/`icon.svg` as they are, without adding detail. Colours come from SCREENS.md § Visual system (ink, ground, copper).
+
+## NaevaTec credit (CAP-140, 2026-11-30)
+
+NaevaTec is a registered trademark of Tikal Technologies, S.L. Its logo is **not** covered by the repository's MIT
+licence. Files supplied by the owner, trimmed and resized for the app (SCREENS.md § About and credits):
+
+| File | Size | Use |
+|---|---|---|
+| `naevatec-logo-horizontal.png` | 900 × 115, transparent | Sign-in footer ("by"), shown ≈ 140 px wide |
+| `naevatec-logo-stacked.png` | 600 × 239, transparent | About screen ("Powered by"), shown ≈ 200 px wide |
+
+Rules: on the light ground only; never recolour, stretch, crop or redraw; leave clear space around it.

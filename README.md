@@ -221,3 +221,7 @@ or stored. There is no analytics and no tracking.
 
 [MIT](LICENSE) © 2026 Naevatec (Tikal Technologies S.L.). Provided as is, for personal use; you are responsible for
 the AWS costs of your own deployment.
+
+NaevaTec is a registered trademark of Tikal Technologies, S.L. The NaevaTec name and logo (`doc/spec/design/brand/`
+and the app's credits) are not licensed under MIT; a fork may keep the credit as it is or remove it, but not reuse the
+name or logo for anything else.

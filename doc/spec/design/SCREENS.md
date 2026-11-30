@@ -16,10 +16,12 @@ Live, tappable mockups (Claude Design canvas): https://claude.ai/artifact/GRR9uy
 | 7 | Album sheet | 6 × 7 grid mirroring the physical sheet; move / swap / sheet photo check; print |
 | 8 | A4 pocket inserts | print template with calibration square and reverse-side sample. "What to print" has three checkboxes, any combination (at least one): **Discs** (under the cap, double-sided) · **Inside labels Ø 25 mm** (go inside the cap; physical-link.md § Inside labels) · **Sheet index**. The preview counts each; the paper hint follows the choice (160 g double-sided for discs; plain paper single-sided for labels only) |
 | 9 | Import (was "Exchange"; renamed 2026-11-28, ADR-012 §6) | **One cap:** download a request bundle (photo + JSON) for an external AI, upload its answer, pending list. **Several caps:** § Multi-import. Backup export/import |
+| 10 | About ("Acerca de"; 2026-11-30, CAP-140) | § About and credits |
 | — | Wishlist, Stats, Settings | phase 2 / simple lists |
 
 ## Navigation logic
-- Bottom tab bar: **Collection · Scan · Wishlist · Stats** (Albums, Import and Settings behind "⋯" on Collection).
+- Bottom tab bar: **Collection · Scan · Wishlist · Stats** (Albums, Import, Settings and **About** behind "⋯" on
+  Collection, in that order; About added 2026-11-30, CAP-140).
 - Capture flow (2 → 3/4/5 → 6) runs as a full-screen modal over the tabs.
   Retake / Cancel on 3/4/5 → Scan; Cancel on Scan → where the user came from (Collection, or the album sheet for a
   pocket scan; ADR-010 §3); Discard → Collection; Save → new cap's Detail.
@@ -42,6 +44,32 @@ Live, tappable mockups (Claude Design canvas): https://claude.ai/artifact/GRR9uy
 - Apple asks for the e-mail (ADR-013 §3): the first sign-in after the change shows Apple's "Share / Hide my e-mail"
   choice once; the app adds no screen of its own.
 - Android hardware back: back through the navigation stack; on the Collection it leaves the app.
+- **Credit footer** (CAP-140): § About and credits.
+
+## About and credits (decided 2026-11-30, CAP-140)
+NaevaTec is a registered trademark of Tikal Technologies, S.L. The app credits it in two places. The logo files are in
+`design/brand/` (`naevatec-logo-horizontal.png`, `naevatec-logo-stacked.png`, transparent PNG); use them as they are:
+never recoloured, stretched or redrawn, and always on the light ground `#FAFAF7`.
+
+**Sign-in, footer:** at the bottom of the sign-in screen, centred, above the safe area and below every sign-in button
+and message: a muted, small "by" and the **horizontal** logo, about 140 px wide (alt "NaevaTec"). It is not a link,
+and it never pushes the sign-in buttons off a small screen (iPhone SE height: it sits below them, scrolling if needed).
+
+**About (#10)**, from Collection ⋯ → "Acerca de" / "About". A plain scrolling screen with Back, top to bottom:
+1. The app mark (`mark-on-light.svg`) and **CapCollector**.
+2. **Version** line: `Versión <version> (<commit>, <build date>)`:
+   - `<version>` is the app's version (`app/package.json`), `<commit>` the short git commit of the build and
+     `<build date>` the build day, all injected at build time; a missing commit is left out with its comma.
+   - On iOS and Android a second line gives the native app's version and build
+     (`App iOS 1.2 (7)` / `App Android 1.2 (7)`), because the installed binary can be older than the web bundle.
+   - A tap on either line copies it (toast "Copiado"), for bug reports.
+3. **"Powered by"** and the **stacked** logo, about 200 px wide (alt "NaevaTec").
+4. The legal line, muted: "NaevaTec es una marca registrada de Tikal Technologies, S.L." / "NaevaTec is a registered
+   trademark of Tikal Technologies, S.L.".
+5. "© 2026 Naevatec (Tikal Technologies S.L.) · Licencia MIT" / "· MIT licence", as in `LICENSE`.
+
+Settings keeps its version row (CAP-21); it shows the same version line and opens About on tap. Nothing here calls the
+API, and About works offline.
 
 ## Language (CAP-95)
 - Settings → **Language**: Español (default) · English. Applies immediately, without reloading the page or the app.
