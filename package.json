@@ -1,6 +1,6 @@
 {
   "name": "capcollector",
-  "version": "0.0.0",
+  "version": "0.8.0",
   "private": true,
   "description": "CapCollector — personal bottle-cap collection app (iPhone + web) with AI-assisted capture and a link to the physical album.",
   "type": "module",

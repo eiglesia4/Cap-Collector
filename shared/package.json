@@ -1,6 +1,6 @@
 {
   "name": "@capcollector/shared",
-  "version": "0.0.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Contracts shared by app and api: zod schemas + TS types (Cap, Location, Exchange v1, DynamoDB keys). Owned by the architect (OWNERSHIP.md).",
   "type": "module",

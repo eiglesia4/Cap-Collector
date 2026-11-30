@@ -1,6 +1,6 @@
 {
   "name": "@capcollector/infra",
-  "version": "0.0.0",
+  "version": "0.8.0",
   "private": true,
   "description": "CapCollector infrastructure \u2014 AWS CDK v2 (TypeScript): CollectorsData + CollectorsApi. Installation/stage by context; no account, ARN or region in code. Territory: integrator.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@capcollector/app",
-  "version": "0.0.0",
+  "version": "0.8.0",
   "private": true,
   "description": "CapCollector app — Vite + TypeScript bundle (Capacitor iOS shell added by the app-shell story). Territory: dev-app.",
   "type": "module",
