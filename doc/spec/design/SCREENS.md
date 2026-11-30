@@ -63,7 +63,9 @@ and it never pushes the sign-in buttons off a small screen (iPhone SE height: it
    - On iOS and Android a second line gives the native app's version and build
      (`App iOS 1.2 (7)` / `App Android 1.2 (7)`), because the installed binary can be older than the web bundle.
    - A tap on either line copies it (toast "Copiado"), for bug reports.
-3. **"Powered by"** and the **stacked** logo, about 200 px wide (alt "NaevaTec").
+3. **"Powered by"** and the **stacked** logo, about 200 px wide (alt "NaevaTec"). The logo is a link to
+   `https://www.naeva.com` (the owner, 2026-11-30), opened in the system browser through the `platform/` adapter, never
+   inside the app's WebView.
 4. The legal line, muted: "NaevaTec es una marca registrada de Tikal Technologies, S.L." / "NaevaTec is a registered
    trademark of Tikal Technologies, S.L.".
 5. "© 2026 Naevatec (Tikal Technologies S.L.) · Licencia MIT" / "· MIT licence", as in `LICENSE`.
