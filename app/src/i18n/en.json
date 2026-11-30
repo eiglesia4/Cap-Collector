@@ -687,5 +687,20 @@
   "batch.failed": "Failed",
   "batch.reviewSkipped": "Review skipped",
   "batch.planAlbums": "Plan albums",
-  "batch.done": "Done"
+  "batch.done": "Done",
+  "signIn.by": "by",
+  "about.title": "About",
+  "about.back": "Back",
+  "about.version": "Version {version}",
+  "about.versionBuild": "Version {version} ({build})",
+  "about.nativeIos": "App iOS {version} ({build})",
+  "about.nativeAndroid": "App Android {version} ({build})",
+  "about.copied": "Copied",
+  "about.copyHint": "Tap to copy",
+  "about.poweredBy": "Powered by",
+  "about.logoAlt": "NaevaTec",
+  "about.logoLink": "NaevaTec — www.naeva.com",
+  "about.trademark": "NaevaTec is a registered trademark of Tikal Technologies, S.L.",
+  "about.licence": "© 2026 Naevatec (Tikal Technologies S.L.) · MIT licence",
+  "settings.openAbout": "Open About"
 }

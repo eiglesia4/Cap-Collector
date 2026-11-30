@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { LAST_ALBUM_KEY } from '../src/albums/place';
 import type { ApiClient, RequestOptions } from '../src/api/client';
+import { versionLine } from '../src/settings/about';
 import { scanReport } from '../src/settings/scans';
 import { ulid } from './support/caps';
 import { NetworkError } from '../src/api/errors';
@@ -31,7 +32,7 @@ describe('settings screen', () => {
   it('[T-app-013] saves a valid API URL override in development, rejects invalid ones, checks /healthz and shows the version', async () => {
     const { el, ctx, status } = await render();
     expect(el.querySelector('h1')?.textContent).toBe(t('settings.title'));
-    expect(el.querySelector('dd')?.textContent).toBe('1.2.3');
+    expect(el.querySelector('dd')?.textContent).toBe(versionLine(TEST_CONFIG));
 
     const input = el.querySelector<HTMLInputElement>('#api-url');
     const form = el.querySelector('form');
@@ -63,7 +64,16 @@ describe('settings screen', () => {
     expect(failing.status()).toBe(t('settings.apiFailed'));
 
     // Production build: no override field; without an API URL the check says so instead of calling.
-    const prod = await render({ apiUrl: null, version: '0.2.0', dev: false, apple: null, webUrl: null, google: null });
+    const prod = await render({
+      apiUrl: null,
+      version: '0.2.0',
+      commit: '',
+      built: '',
+      dev: false,
+      apple: null,
+      webUrl: null,
+      google: null,
+    });
     expect(prod.el.querySelector('#api-url')).toBeNull();
     prod.el.querySelector<HTMLButtonElement>('button[type="button"]')?.click();
     expect(prod.status()).toBe(t('settings.apiNotConfigured'));
@@ -229,7 +239,7 @@ describe('settings (CAP-58)', () => {
   it('[T-app-122] About shows the app version, contracts version, API URL and web URL', async () => {
     const { el } = await settings();
     const about = (key: string) => el.querySelector(`[data-about="${key}"]`)?.textContent;
-    expect(about('version')).toBe(TEST_CONFIG.version);
+    expect(about('version')).toBe(versionLine(TEST_CONFIG));
     expect(about('contracts')).toBe(CONTRACTS_VERSION);
     expect(about('api')).toBe('https://api.test');
     expect(about('web')).toBe(t('settings.notSet'));

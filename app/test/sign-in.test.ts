@@ -275,6 +275,8 @@ describe('sign-in screen and guard', () => {
     const prodConfig = {
       apiUrl: 'https://api.test',
       version: '1',
+      commit: '',
+      built: '',
       dev: false,
       apple: null,
       webUrl: null,

@@ -2,7 +2,8 @@
 // overridden from Settings in development builds (CAP-21), the build version, and the Sign in with Apple web
 // client (CAP-22: VITE_APPLE_SERVICE_ID + VITE_APPLE_REDIRECT_URI, see doc/plans/CAP-22-sign-in.md) and the public
 // web origin that share links point at (CAP-31: VITE_WEB_URL, ADR-008 §5 as amended 2026-11-07), and the Google
-// Identity Services web client (CAP-111, ADR-011 §3: VITE_GOOGLE_CLIENT_ID, optional).
+// Identity Services web client (CAP-111, ADR-011 §3: VITE_GOOGLE_CLIENT_ID, optional). CAP-141: the build's short
+// commit and day, injected next to the version for the About screen.
 
 export class ConfigError extends Error {
   override readonly name = 'ConfigError';
@@ -12,6 +13,10 @@ export interface AppConfig {
   /** Build-time API base URL without trailing slash, or null when the build has none. */
   readonly apiUrl: string | null;
   readonly version: string;
+  /** Short git commit of the build, `''` when the build had no git (CAP-141). */
+  readonly commit: string;
+  /** Build day, `YYYY-MM-DD` (CAP-141). */
+  readonly built: string;
   /** Development build: shows the API URL override in Settings. */
   readonly dev: boolean;
   /** Sign in with Apple web client, or null when the build has none (the sign-in screen then says so). */
@@ -104,10 +109,19 @@ export function parseGoogleConfig(value: string | undefined): GoogleConfig | nul
   return { clientId };
 }
 
-export function loadConfig(env: ConfigEnv, version: string): AppConfig {
+/** What vite.config.ts injects at build time (CAP-21, CAP-141). */
+export interface BuildInfo {
+  readonly version: string;
+  readonly commit: string;
+  readonly built: string;
+}
+
+export function loadConfig(env: ConfigEnv, build: BuildInfo): AppConfig {
   return {
     apiUrl: parseApiUrl(env.VITE_API_URL),
-    version,
+    version: build.version,
+    commit: build.commit,
+    built: build.built,
     dev: env.DEV,
     apple: parseAppleConfig(env.VITE_APPLE_SERVICE_ID, env.VITE_APPLE_REDIRECT_URI),
     webUrl: parseWebUrl(env.VITE_WEB_URL),

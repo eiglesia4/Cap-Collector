@@ -155,6 +155,7 @@ describe('capacitor platform', () => {
         set: vi.fn(async ({ key, value }: { key: string; value: string }) => void prefs.set(key, value)),
         remove: vi.fn(async ({ key }: { key: string }) => void prefs.delete(key)),
       },
+      openWindow: vi.fn(),
       fetch: vi.fn(async () => new Response(new Blob(['img'], { type: 'image/png' }))),
     };
   }

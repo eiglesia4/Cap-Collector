@@ -1,5 +1,6 @@
 // Route table of the app shell (CAP-21) and the tab each route belongs to (SCREENS.md § Navigation logic):
-// bottom tabs Collection · Scan · Wishlist · Stats; Albums, Exchange and Settings sit behind "⋯" on Collection.
+// bottom tabs Collection · Scan · Wishlist · Stats; Albums, Exchange, Settings and About (CAP-141) sit behind "⋯" on
+// Collection.
 
 export type TabId = 'collection' | 'scan' | 'wishlist' | 'stats';
 
@@ -23,6 +24,7 @@ export type RouteName =
   | 'albumLayout'
   | 'exchange'
   | 'settings'
+  | 'about'
   | 'signIn';
 
 export interface RouteDef {
@@ -61,6 +63,8 @@ export const ROUTES: readonly RouteDef[] = [
   { name: 'albumLayout', pattern: '/albums/layout', tab: 'collection' },
   { name: 'exchange', pattern: '/exchange', tab: 'collection' },
   { name: 'settings', pattern: '/settings', tab: 'collection' },
+  // About and credits (CAP-141, SCREENS.md #10).
+  { name: 'about', pattern: '/about', tab: 'collection' },
   // CAP-22: the only route reachable signed out; full screen, no tabs.
   { name: 'signIn', pattern: '/sign-in', tab: 'collection', modal: true },
 ];

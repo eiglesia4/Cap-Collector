@@ -73,3 +73,65 @@ summary.settings-title {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+/* About (CAP-141, SCREENS.md § About and credits): mark, name and the copyable version lines; the stacked NaevaTec
+   logo about 200 px wide, as supplied, on the light ground. */
+.settings-link {
+  color: inherit;
+}
+
+.about__app,
+.about__credit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.about__mark {
+  width: 96px;
+  height: 96px;
+}
+
+.about__name {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.about__versions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.about__line {
+  min-height: var(--touch);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: copy;
+}
+
+.about__credit p {
+  margin: 0;
+}
+
+.about__naevatec {
+  display: inline-block;
+  padding: var(--space-2);
+}
+
+.about__logo {
+  display: block;
+  width: 200px;
+  height: auto;
+}
+
+.about__legal {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+}

@@ -3,7 +3,7 @@
 // store, sent as `useAi` by the capture flow), the default album of the "next free" proposal (CAP-53's stored letter),
 // each album's pocket / pitch in mm (`PATCH /albums/{id}`, read by the insert PDF, CAP-54), "Scans & AI cost" (the
 // last 50 `GET /scans` and the week's AI cost, ADR-004 threshold tuning), About (app, API, web and contracts
-// versions), "Export backup" (CAP-80: the whole collection as one zip, shared on the iPhone, downloaded on the Mac,
+// versions; the version row shows the About version line and opens About, CAP-141), "Export backup" (CAP-80: the whole collection as one zip, shared on the iPhone, downloaded on the Mac,
 // the last export date kept in the platform store), Language (CAP-97, SCREENS.md § Language: Español · English,
 // applied at once, kept per device) and Sign out (CAP-22: clears the stored session; the shell then shows the sign-in
 // screen).
@@ -20,6 +20,8 @@ import { ConfigError } from '../config.js';
 import type { Screen } from '../context.js';
 import { language, LANGUAGES, locale, t, type MessageKey } from '../i18n/i18n.js';
 import { chooseLanguage } from '../i18n/language-setting.js';
+import { pathFor } from '../router/routes.js';
+import { versionLine } from '../settings/about.js';
 import { scanReport, SCANS_SHOWN, type ScanReport } from '../settings/scans.js';
 import { h } from '../ui/dom.js';
 
@@ -424,10 +426,16 @@ export function BackupSection(ctx: AppContext, options: BackupOptions = {}): HTM
 
 /** App, API, web and contracts versions. */
 function About(ctx: AppContext): HTMLElement {
-  const row = (label: MessageKey, value: string, key: string) => [
+  const row = (label: MessageKey, value: string | HTMLElement, key: string) => [
     h('dt', {}, t(label)),
     h('dd', { attrs: { 'data-about': key } }, value),
   ];
+  // CAP-141 (SCREENS.md § About and credits): the same line as About, and a tap opens About.
+  const version = h(
+    'a',
+    { class: 'settings-link', attrs: { href: pathFor('about'), 'data-link': true, title: t('settings.openAbout') } },
+    versionLine(ctx.config),
+  );
   return h(
     'section',
     { class: 'settings-section' },
@@ -435,7 +443,7 @@ function About(ctx: AppContext): HTMLElement {
     h(
       'dl',
       { class: 'meta' },
-      ...row('settings.version', ctx.config.version, 'version'),
+      ...row('settings.version', version, 'version'),
       ...row('settings.contracts', CONTRACTS_VERSION, 'contracts'),
       ...row('settings.apiUrl', ctx.apiUrl.current() ?? t('settings.notSet'), 'api'),
       ...row('settings.webUrl', ctx.config.webUrl ?? t('settings.notSet'), 'web'),

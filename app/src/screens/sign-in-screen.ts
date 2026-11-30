@@ -12,6 +12,8 @@
 // not load only hides Google — Apple stays usable. The platform adapter decides whether Google is offered at all.
 // CAP-112: Android offers no Apple sign-in (ADR-011 §3): with no provider the screen says so. CAP-113: on Android the
 // Google button is the app's own and opens the native Credential Manager sheet; the rest of the flow is shared.
+// CAP-141 (SCREENS.md § About and credits): a "by NaevaTec" footer under every button and message — not a link; the
+// screen scrolls rather than pushing the buttons off a small phone.
 import { finishGoogleSignIn, type GoogleSignInFailure } from '../auth/google-sign-in.js';
 import { createPkce, type Pkce } from '../auth/pkce.js';
 import type { Refusal } from '../auth/refusal.js';
@@ -20,6 +22,7 @@ import { prepareSignIn, signIn, type PreparedSignIn, type SignInFailure } from '
 import { BrandMark } from '../components/brand-mark.js';
 import type { Screen } from '../context.js';
 import { t, type MessageKey } from '../i18n/i18n.js';
+import { NAEVATEC_LOGO } from '../settings/about.js';
 import { h } from '../ui/dom.js';
 
 const FAILURE_MESSAGE: Readonly<Record<SignInFailure, MessageKey>> = {
@@ -277,6 +280,15 @@ export const SignInScreen: Screen = (ctx) => {
           { class: 'button button--secondary', attrs: { type: 'button' }, on: { click: () => ctx.skipSignIn() } },
           t('signIn.skip'),
         ),
+    ),
+    h(
+      'footer',
+      { class: 'sign-in__credit', attrs: { 'data-credit': '' } },
+      h('span', { class: 'muted' }, t('signIn.by')),
+      h('img', {
+        class: 'sign-in__naevatec',
+        attrs: { src: NAEVATEC_LOGO.horizontal, alt: t('about.logoAlt'), width: '140', height: '18' },
+      }),
     ),
   );
 };

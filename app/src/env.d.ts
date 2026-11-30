@@ -1,4 +1,5 @@
-// Ambient types for build-time values: Vite env variables and the version injected by vite.config.ts (CAP-21).
+// Ambient types for build-time values: Vite env variables and the version injected by vite.config.ts (CAP-21), and the
+// build's short commit and day (CAP-141).
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
@@ -14,3 +15,5 @@ interface ImportMeta {
 }
 
 declare const __APP_VERSION__: string;
+declare const __APP_COMMIT__: string;
+declare const __APP_BUILT__: string;
