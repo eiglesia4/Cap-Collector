@@ -85,6 +85,11 @@ export function createWebPlatform(win: Window, options: WebPlatformOptions = {})
     exitApp: () => undefined,
     // No geolocation on the web (features.md § Place from GPS): the form uses the last place used instead.
     currentPlace: () => Promise.resolve(null),
+    // CAP-141: the web has no native binary; external links open in a new tab, with no opener.
+    appInfo: () => Promise.resolve(null),
+    openExternal(url) {
+      win.open(url, '_blank', 'noopener');
+    },
     async camera() {
       const [file] = await chooseFiles(win, IMAGES, false, 'environment');
       return file ?? null;

@@ -42,6 +42,8 @@ export function fakePlatform(kind: 'web' | 'native' = 'native', store = memorySt
     onBackButton: vi.fn(() => () => undefined),
     exitApp: vi.fn(),
     currentPlace: vi.fn(async () => null),
+    appInfo: vi.fn(async () => null),
+    openExternal: vi.fn(),
   };
 }
 
@@ -66,6 +68,8 @@ export function fakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
 export const TEST_CONFIG: AppConfig = {
   apiUrl: 'https://api.test',
   version: '1.2.3',
+  commit: 'abc1234',
+  built: '2026-11-30',
   dev: true,
   apple: null,
   webUrl: null,

@@ -64,7 +64,13 @@ export interface CapacitorPlugins {
   readonly AppleSignIn: Pick<AppleSignInPlugin, 'authorize'>;
   readonly PlaceName: Pick<PlaceNameApi, 'currentPlace'>;
   readonly GoogleSignIn: Pick<GoogleSignInPlugin, 'signIn'>;
-  readonly App: Pick<typeof App, 'addListener' | 'exitApp' | 'getLaunchUrl'>;
+  readonly App: Pick<typeof App, 'addListener' | 'exitApp' | 'getLaunchUrl' | 'getInfo'>;
+  /**
+   * Opens a URL outside the WebView (CAP-141): `window.open(url, '_blank')`, which Capacitor hands to the system — on
+   * iOS its WKUIDelegate calls `UIApplication.open` (Safari), on Android the WebView's navigation to a foreign host
+   * becomes an ACTION_VIEW intent (the default browser). No extra plugin is needed.
+   */
+  readonly openWindow: (url: string) => void;
   /** Reads a plugin `webPath` into a Blob. */
   readonly fetch: (input: string) => Promise<Response>;
 }
@@ -78,6 +84,7 @@ export const defaultPlugins = (): CapacitorPlugins => ({
   PlaceName: PlaceNamePlugin,
   GoogleSignIn,
   App,
+  openWindow: (url) => void window.open(url, '_blank'),
   fetch: (input) => fetch(input),
 });
 
@@ -211,6 +218,19 @@ export function createCapacitorPlatform(
     },
     exitApp() {
       if (android) void plugins.App.exitApp();
+    },
+    // CAP-141 (SCREENS.md § About): `CFBundleShortVersionString` / `CFBundleVersion` on iOS, `versionName` /
+    // `versionCode` on Android.
+    async appInfo() {
+      try {
+        const info = await plugins.App.getInfo();
+        return info.version ? { version: info.version, build: info.build } : null;
+      } catch {
+        return null;
+      }
+    },
+    openExternal(url) {
+      plugins.openWindow(url);
     },
     async camera() {
       try {

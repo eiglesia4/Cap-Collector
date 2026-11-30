@@ -1,4 +1,4 @@
-// Collection tab (SCREENS.md #1, CAP-23): header with the sort sheet and the "⋯" menu (Albums, Exchange, Settings);
+// Collection tab (SCREENS.md #1, CAP-23): header with the sort sheet and the "⋯" menu (Albums, Exchange, Settings, About — CAP-141);
 // search (debounced, `q`), filter chips (All · type · top countries · Needs review), the "Recently added" row (CAP-115:
 // only past 12 caps and unfiltered, a horizontal row of small thumbnails on a tinted band), the 3-column grid under its
 // own heading "All · N" (or the filter's name), with cursor-based infinite scroll, pull-to-refresh on iOS and the empty
@@ -89,7 +89,7 @@ export const CollectionScreen: Screen = (ctx, route) => {
   const win = window;
 
   // ── header ──
-  const link = (route: 'albums' | 'exchange' | 'settings', label: string) =>
+  const link = (route: 'albums' | 'exchange' | 'settings' | 'about', label: string) =>
     h('a', { class: 'menu-item', attrs: { href: pathFor(route), 'data-link': true } }, label);
   const more = h(
     'details',
@@ -105,6 +105,7 @@ export const CollectionScreen: Screen = (ctx, route) => {
       link('albums', t('albums.title')),
       link('exchange', t('exchange.title')),
       link('settings', t('settings.title')),
+      link('about', t('about.title')),
     ),
   );
 

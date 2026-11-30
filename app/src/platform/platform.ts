@@ -70,6 +70,12 @@ export interface PlaceName {
   readonly deviceRegion?: string;
 }
 
+/** The installed native binary's version and build (CAP-141, SCREENS.md § About): `1.2` and `7`. */
+export interface NativeAppInfo {
+  readonly version: string;
+  readonly build: string;
+}
+
 /** Google Identity Services could not be loaded (offline, blocked) — CAP-111. */
 export class GoogleSdkLoadError extends Error {
   override readonly name = 'GoogleSdkLoadError';
@@ -173,6 +179,16 @@ export interface Platform {
    * timeout, error or no result, and always on the web (no geolocation there). Never rejects.
    */
   currentPlace(): Promise<PlaceName | null>;
+  /**
+   * The native app's version and build (CAP-141), because the installed binary can be older than the web bundle.
+   * Null on the web and on any failure. Never rejects.
+   */
+  appInfo(): Promise<NativeAppInfo | null>;
+  /**
+   * Open an external https URL in the system browser, never inside the app's WebView (CAP-141, SCREENS.md § About):
+   * a new tab on the web, Safari / the default browser on iOS and Android.
+   */
+  openExternal(url: string): void;
 }
 
 export function isCancel(error: unknown): boolean {

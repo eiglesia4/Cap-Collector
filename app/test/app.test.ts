@@ -114,7 +114,7 @@ describe('app shell', () => {
 
     // The "⋯" menu on Collection links to Albums, Exchange and Settings.
     const menu = [...root.querySelectorAll<HTMLAnchorElement>('.menu a')].map((a) => a.getAttribute('href'));
-    expect(menu).toEqual(['/albums', '/exchange', '/settings']);
+    expect(menu).toEqual(['/albums', '/exchange', '/settings', '/about']);
 
     app.destroy();
     expect(() => app.router.current()).not.toThrow();

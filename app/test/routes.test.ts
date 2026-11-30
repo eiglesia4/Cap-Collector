@@ -26,6 +26,7 @@ describe('routes', () => {
       '/albums/layout',
       '/exchange',
       '/settings',
+      '/about',
       '/sign-in',
     ]);
     expect(matchRoute('/')?.route.name).toBe('collection');

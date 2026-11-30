@@ -85,7 +85,9 @@ describe('Sign in with Google (CAP-111)', () => {
     expect(parseGoogleConfig('  ')).toBeNull();
     expect(parseGoogleConfig(` ${CLIENT_ID} `)).toEqual({ clientId: CLIENT_ID });
     expect(() => parseGoogleConfig('my-client')).toThrow(ConfigError);
-    expect(loadConfig({ VITE_GOOGLE_CLIENT_ID: CLIENT_ID, DEV: false }, '1').google).toEqual({ clientId: CLIENT_ID });
+    expect(
+      loadConfig({ VITE_GOOGLE_CLIENT_ID: CLIENT_ID, DEV: false }, { version: '1', commit: '', built: '' }).google,
+    ).toEqual({ clientId: CLIENT_ID });
 
     // The platform adapter decides: web with a client id → offered; web without, and the iPhone app → not.
     expect(createWebPlatform(window, { google: { clientId: CLIENT_ID } }).google).not.toBeNull();

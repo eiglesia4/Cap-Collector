@@ -5,6 +5,8 @@ import { createApiUrlSetting } from '../src/api-url';
 import { ConfigError, DEV_API_URL_KEY, loadConfig, parseApiUrl, parseWebUrl } from '../src/config';
 import { memoryStore } from './support/fakes';
 
+const BUILD = { version: '1', commit: '', built: '' };
+
 describe('config', () => {
   it('[T-app-012] validates VITE_API_URL at load and applies the stored override only in development builds', async () => {
     expect(parseApiUrl(undefined)).toBeNull();
@@ -16,19 +18,35 @@ describe('config', () => {
     expect(() => parseApiUrl('not a url')).toThrow(ConfigError);
     expect(() => parseApiUrl('ftp://host')).toThrow(/http or https/);
 
-    expect(loadConfig({ VITE_API_URL: 'https://api.test/', DEV: false }, '0.2.0')).toEqual({
+    expect(
+      loadConfig(
+        { VITE_API_URL: 'https://api.test/', DEV: false },
+        { version: '0.2.0', commit: 'abc1234', built: '2026-11-30' },
+      ),
+    ).toEqual({
       apiUrl: 'https://api.test',
       version: '0.2.0',
+      commit: 'abc1234',
+      built: '2026-11-30',
       dev: false,
       apple: null,
       webUrl: null,
       google: null,
     });
-    expect(() => loadConfig({ VITE_API_URL: 'nope', DEV: true }, '0')).toThrow(ConfigError);
+    expect(() => loadConfig({ VITE_API_URL: 'nope', DEV: true }, BUILD)).toThrow(ConfigError);
 
     const store = memoryStore({ [DEV_API_URL_KEY]: 'http://localhost:4000' });
     const dev = createApiUrlSetting(
-      { apiUrl: 'https://api.test', version: '0', dev: true, apple: null, webUrl: null, google: null },
+      {
+        apiUrl: 'https://api.test',
+        version: '0',
+        commit: '',
+        built: '',
+        dev: true,
+        apple: null,
+        webUrl: null,
+        google: null,
+      },
       store,
     );
     expect(dev.current()).toBe('https://api.test');
@@ -44,7 +62,7 @@ describe('config', () => {
 
     const corrupt = memoryStore({ [DEV_API_URL_KEY]: 'garbage' });
     const devCorrupt = createApiUrlSetting(
-      { apiUrl: null, version: '0', dev: true, apple: null, webUrl: null, google: null },
+      { apiUrl: null, version: '0', commit: '', built: '', dev: true, apple: null, webUrl: null, google: null },
       corrupt,
     );
     await devCorrupt.load();
@@ -52,7 +70,16 @@ describe('config', () => {
     expect(corrupt.data.has(DEV_API_URL_KEY)).toBe(false);
 
     const prod = createApiUrlSetting(
-      { apiUrl: 'https://api.test', version: '0', dev: false, apple: null, webUrl: null, google: null },
+      {
+        apiUrl: 'https://api.test',
+        version: '0',
+        commit: '',
+        built: '',
+        dev: false,
+        apple: null,
+        webUrl: null,
+        google: null,
+      },
       memoryStore({ [DEV_API_URL_KEY]: 'http://localhost:4000' }),
     );
     await prod.load();
@@ -70,9 +97,9 @@ describe('config', () => {
     for (const bad of ['https://caps.example.com/app', 'https://caps.example.com/?x=1', 'https://u:p@caps.test']) {
       expect(() => parseWebUrl(bad)).toThrow(/origin without path/);
     }
-    expect(loadConfig({ VITE_WEB_URL: 'https://caps.example.com/', DEV: false }, '1').webUrl).toBe(
+    expect(loadConfig({ VITE_WEB_URL: 'https://caps.example.com/', DEV: false }, BUILD).webUrl).toBe(
       'https://caps.example.com',
     );
-    expect(() => loadConfig({ VITE_WEB_URL: 'http://caps.test', DEV: false }, '1')).toThrow(ConfigError);
+    expect(() => loadConfig({ VITE_WEB_URL: 'http://caps.test', DEV: false }, BUILD)).toThrow(ConfigError);
   });
 });

@@ -16,7 +16,11 @@ import { selectPlatform } from './platform/select-platform.js';
 import { createSessionStore } from './session/session-store.js';
 
 async function start(root: HTMLElement): Promise<void> {
-  const config = loadConfig(import.meta.env, __APP_VERSION__);
+  const config = loadConfig(import.meta.env, {
+    version: __APP_VERSION__,
+    commit: __APP_COMMIT__,
+    built: __APP_BUILT__,
+  });
   const platform = await selectPlatform(window, config.apple, config.google);
   const session = createSessionStore(platform.store);
   const apiUrl = createApiUrlSetting(config, platform.store);

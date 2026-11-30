@@ -141,7 +141,7 @@ describe('Apple web sign-in', () => {
     expect(
       loadConfig(
         { DEV: false, VITE_APPLE_SERVICE_ID: 'id', VITE_APPLE_REDIRECT_URI: 'https://d111.cloudfront.net/' },
-        '1',
+        { version: '1', commit: '', built: '' },
       ).apple,
     ).toEqual({ serviceId: 'id', redirectUri: 'https://d111.cloudfront.net/' });
   });
