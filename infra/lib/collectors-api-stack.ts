@@ -196,7 +196,7 @@ export class CollectorsApiStack extends Stack {
       const fn = new NodejsFunction(this, pascal(name), {
         entry,
         handler: 'handler',
-        runtime: Runtime.NODEJS_22_X,
+        runtime: Runtime.NODEJS_24_X, // CAP-144 (2026-12-02): no project stays on Node 22
         architecture: Architecture.ARM_64,
         memorySize: sizing.memoryMb ?? FUNCTION_MEMORY_MB,
         timeout: Duration.seconds(sizing.timeoutSeconds ?? FUNCTION_TIMEOUT_SECONDS),
@@ -207,7 +207,7 @@ export class CollectorsApiStack extends Stack {
         environment: { ...baseEnv, ...env, NODE_OPTIONS: '--enable-source-maps' },
         bundling: {
           format: OutputFormat.ESM,
-          target: 'node22',
+          target: 'node24',
           mainFields: ['module', 'main'],
           // Bundle the AWS SDK too: the version in package-lock.json is the one that runs (`@capcollector/shared` too).
           externalModules: [],

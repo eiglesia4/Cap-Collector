@@ -110,7 +110,7 @@ function summarise(template: Template) {
   );
   const functions = Object.fromEntries(
     ofType('AWS::Lambda::Function')
-      .filter(([, r]) => r.Properties.Runtime === 'nodejs22.x')
+      .filter(([, r]) => r.Properties.Runtime === 'nodejs24.x')
       .map(([id, r]) => {
         const p = r.Properties as {
           MemorySize: number;
@@ -393,6 +393,22 @@ describe('CollectorsApi stack', () => {
     for (const key of ['ApiUrl', 'ApiId']) template.hasOutput(key, { Export: { Name: `cap-test-dev-api-${key}` } });
     // healthz, auth-apple, caps-get, caps-patch, uploads-create + authorizer + the 501 stub for everything else.
     expect(api.functions.size).toBe(7);
+  });
+
+  it('[T-infra-062] every Lambda in both stacks runs nodejs24.x: none on nodejs22.x or older (CAP-144)', () => {
+    // Our functions (handlers, authorizer, stubs) and CDK's own custom-resource providers alike.
+    const { data, template } = apiStack();
+    const runtimes = [Template.fromStack(data), template].flatMap((t) =>
+      Object.entries(t.findResources('AWS::Lambda::Function')).map(
+        ([id, r]) => [id, (r.Properties as { Runtime?: string }).Runtime] as const,
+      ),
+    );
+    expect(runtimes.length).toBeGreaterThan(ROUTES.length);
+    for (const [id, runtime] of runtimes) {
+      expect(runtime, id).toBe('nodejs24.x');
+      const major = Number(/^nodejs(\d+)/.exec(runtime ?? '')?.[1] ?? 0);
+      expect(major, id).toBeGreaterThanOrEqual(24);
+    }
   });
 
   it('[T-infra-021] stubs: the placeholder answers 501 problem+json and the stub authorizer denies everything', async () => {
