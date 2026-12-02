@@ -9,6 +9,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-141: "by NaevaTec" footer on sign-in and a new About screen (Collection ⋯, last): version line with commit and build day, native app version on iOS/Android, tap to copy, "Powered by" with the stacked logo linking to naeva.com, trademark and MIT licence lines; Settings' version row opens About (T-app-286…293).
 - CAP-140: NaevaTec credits spec — sign-in "by NaevaTec" footer and About screen (#10) in SCREENS.md, NaevaTec logo assets with usage rules in `doc/spec/design/brand/`, trademark note in README and LICENSE (docs only).
 - CAP-139: "Pegar texto de otra IA" in the cap form (edit, manual entry, AI review): the paste is repaired (mojibake), sent to `/extract/text`, and comes back as tickable per-field suggestions; nothing is overwritten without a tick, notes are appended, and Edit records `external:pasted` (T-app-279…285).
 - CAP-138: `POST /extract/text` wired: Lambda `extract-text` with the JWT authorizer, `bedrock:InvokeModel` on the scans-analyse model only, 20 s, 30-day logs, no table or S3 (T-infra-061).
@@ -52,6 +53,8 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Changed
 
+- CAP-145: CLAUDE.md and README say Node 24 (Node 22 retired; docs only).
+- CAP-144: every Lambda (handlers, authorizer, stubs, CDK providers) runs on `nodejs24.x`, esbuild targets `node24`; T-infra-062 rejects any function on Node 22 or older.
 - CAP-143: the toolchain moves to Node 24 (Node 22 retired): `engines.node` `>=24`, `@types/node` `^24`, CI `node-version: 24` in every job, and a root `.nvmrc` with `24`.
 - CAP-142: the root and every workspace `package.json` now carry the release version (`0.8.0`, from `v0.8.0-v3`) instead of `0.0.0`, so the app shows a real version; `/integrate --release` bumps the versions in the same commit that closes the CHANGELOG section.
 - CAP-124: one set of "defaults when unsure" for every capture path. `capture/defaults.ts` `newCapDefaults` fills only empty fields (today, current year, guessed type, steel / pry-off, place); the form and multi-import both use it, so multi-import now also fills year and type, and adds a notes line naming the defaults used (T-app-255…260).
