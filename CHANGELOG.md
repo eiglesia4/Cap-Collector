@@ -53,6 +53,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Changed
 
+- CAP-146: `.envrc` loads Node from `.nvmrc` (24) through nvm with direnv's `use node` (and `watch_file .nvmrc`), so the main checkout and every worktree run Node 24; it prints a hint instead of failing when nvm or Node 24 is missing.
 - CAP-145: CLAUDE.md and README say Node 24 (Node 22 retired; docs only).
 - CAP-144: every Lambda (handlers, authorizer, stubs, CDK providers) runs on `nodejs24.x`, esbuild targets `node24`; T-infra-062 rejects any function on Node 22 or older.
 - CAP-143: the toolchain moves to Node 24 (Node 22 retired): `engines.node` `>=24`, `@types/node` `^24`, CI `node-version: 24` in every job, and a root `.nvmrc` with `24`.
