@@ -19,7 +19,7 @@ one pull request.
 | --------- | --------------------------------------------------------------- | ---------- |
 | `shared/` | Contracts shared by app and api (zod schemas + TS types)        | architect  |
 | `app/`    | Vite + TypeScript bundle; Capacitor iOS shell; served on S3 too | dev-app    |
-| `api/`    | Lambda handlers (Node 22) behind API Gateway HTTP API           | dev-api    |
+| `api/`    | Lambda handlers (Node 24) behind API Gateway HTTP API           | dev-api    |
 | `infra/`  | AWS CDK v2: `CollectorsData` (S3, DynamoDB) · `CollectorsApi`   | dev-infra  |
 | `tools/`  | Repo tooling (test catalog, CI helpers)                         | integrator |
 | `doc/`    | `spec/` the spec · `plans/` story plans · `adr/` repo-only ADRs | architect  |

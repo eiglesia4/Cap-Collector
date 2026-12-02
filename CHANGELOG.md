@@ -52,6 +52,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Changed
 
+- CAP-143: the toolchain moves to Node 24 (Node 22 retired): `engines.node` `>=24`, `@types/node` `^24`, CI `node-version: 24` in every job, and a root `.nvmrc` with `24`.
 - CAP-142: the root and every workspace `package.json` now carry the release version (`0.8.0`, from `v0.8.0-v3`) instead of `0.0.0`, so the app shows a real version; `/integrate --release` bumps the versions in the same commit that closes the CHANGELOG section.
 - CAP-124: one set of "defaults when unsure" for every capture path. `capture/defaults.ts` `newCapDefaults` fills only empty fields (today, current year, guessed type, steel / pry-off, place); the form and multi-import both use it, so multi-import now also fills year and type, and adds a notes line naming the defaults used (T-app-255…260).
 - CAP-120: the external-AI screen is now called "Import" / "Importar" instead of "Exchange" / "Intercambio" (screen heading, Collection ⋯). The route, file names, i18n keys and `capcollector.exchange` format are unchanged (T-app-237…239).
