@@ -61,7 +61,7 @@ flowchart LR
 
 - **Client** (`app/`): one Vite + TypeScript bundle, wrapped with Capacitor for iOS and served from S3 + CloudFront
   for the web. Image cropping, WebP encoding, dHash, circle detection and PDF generation all run on the device.
-- **API** (`api/`): one Lambda per route (Node 22) behind an API Gateway HTTP API. Sign in with Apple + PKCE, no
+- **API** (`api/`): one Lambda per route (Node 24) behind an API Gateway HTTP API. Sign in with Apple + PKCE, no
   Cognito; only the Apple accounts you list may sign in.
 - **Data** (`infra/`, AWS CDK v2): S3 for images and the web build, DynamoDB on-demand (one table), AWS Backup,
   CloudWatch alarms and a monthly AWS Budget. No VPC, no NAT, nothing always on.
@@ -92,7 +92,7 @@ budget alarm (10 € by default) and a daily Bedrock-invocations alarm are part 
 - An **AWS account** you control, with the AWS CLI configured (a named profile) and **Amazon Bedrock model access**
   granted for the Claude Haiku model you configure, in your region.
 - An **Apple Developer account** (Team ID), a Mac with **Xcode**, and an iPhone.
-- **Node 22+** and npm. Optional: [direnv](https://direnv.net/) for the environment, `gitleaks` for the commit hook.
+- **Node 24+** and npm. Optional: [direnv](https://direnv.net/) for the environment, `gitleaks` for the commit hook.
 
 ### 1. Clone and check
 

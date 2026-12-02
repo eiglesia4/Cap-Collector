@@ -25,7 +25,7 @@ Versión viva, si existe en esta máquina: `$CAP_DOCS` (lo exporta `.envrc` apun
 
 - **Cliente** (`app/`): un único bundle Vite + TypeScript; en iPhone envuelto con Capacitor (App Store), en Mac servido estático desde S3 (+ CloudFront opcional). En escritorio «Scan» pasa a «Upload photo» (ADR-001).
 - **Captura** (ADR-003/004): foto → recorte → **dHash de 64 bits en el cliente** → Lambda compara con todos los hashes guardados (Hamming ≤ umbral) → si hay casi-coincidencia, «Already in collection» **sin llamar a la IA**; si no, Bedrock (visión, clase Haiku) → segunda comprobación por `brand + variant` normalizados. Toda captura termina en una de tres pantallas antes de guardar: **AI review · Already in collection · Manual entry** (un mismo formulario, modos `ai-prefilled | empty | edit`).
-- **API** (`api/`): Lambda (Node 22, TS) detrás de API Gateway HTTP API; un handler por ruta, `lib/` compartida; URLs prefirmadas para subir imágenes WebP ≤ 1024 px; auth con Sign in with Apple y Google + PKCE (sin Cognito); el uid se resuelve por `sub` o por email verificado (`account-emails`, ADR-013).
+- **API** (`api/`): Lambda (Node 24, TS) detrás de API Gateway HTTP API; un handler por ruta, `lib/` compartida; URLs prefirmadas para subir imágenes WebP ≤ 1024 px; auth con Sign in with Apple y Google + PKCE (sin Cognito); el uid se resuelve por `sub` o por email verificado (`account-emails`, ADR-013).
 - **Datos** (`infra/`, stack `CollectorsData`): S3 (imágenes + web) y **DynamoDB de tabla única** on-demand; historial append-only `HIST#<ts>`; borrado lógico con tombstones; GSI de ubicación `LOC#<albumId>#<sheet>` y de marca `BRAND#<normalised>`.
 - **Importar** (antes «Intercambio»; ADR-007, ADR-012): paquete `request.zip` (fotos + `request.json`, `format = capcollector.exchange`, `version` entero) para cualquier IA externa a mano; la respuesta subida se valida y entra en la misma revisión con `source = external:<provider>`. La **importación múltiple** (ADR-012) recibe un zip de chapas recortadas + JSON por chapa y guarda cada una como `needsReview`, tras el dHash y sin IA.
 - **Físico** (ADR-005): `location = { kind: album|box|frame, album, sheet?, pocket? }`, código `A·3·17`, hoja 6 × 7, tarjetas insertables en PDF generadas en cliente.
@@ -59,7 +59,7 @@ capcollector/
 
 ## Stack y convenciones de código
 
-- **Un solo lenguaje, npm workspaces** (`shared`, `app`, `api`, `infra`): Node 22, TypeScript estricto (`tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), ESM. Una dependencia nueva la añade el integrador (el `package.json` raíz y los de cada workspace son suyos); el dev la **pide** en _Pending_.
+- **Un solo lenguaje, npm workspaces** (`shared`, `app`, `api`, `infra`): Node 24, TypeScript estricto (`tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), ESM. Una dependencia nueva la añade el integrador (el `package.json` raíz y los de cada workspace son suyos); el dev la **pide** en _Pending_.
 - `eslint` (flat config raíz, `typescript-eslint`) + `prettier` + `tsc --noEmit` por workspace. `vitest` en la raíz con un proyecto por workspace (+ `tools`).
 - `app/`: componentes en PascalCase, ficheros en kebab-case; código solo-Capacitor detrás de un adaptador fino `platform/` para que el build web lo pruebe; claves i18n desde el día uno (copy en inglés primero).
 - `api/`: un handler por ruta en `src/handlers/`, lógica en `src/lib/`; DynamoDB detrás de un repositorio con interfaz; Bedrock detrás de un adaptador.
