@@ -6,11 +6,14 @@
 // index page per sheet. CAP-123 (physical-link.md § Inside labels): between the discs and the index, the inside labels
 // (Ø 25 mm cut, single-sided: type, brand, variant, country fitted inside a 21 mm circle), one page per sheet mirroring
 // its grid when it fits A4, else a dense flow with the pocket number. Page 1 carries the 20 mm calibration square when
-// it is a disc or label page. `planInserts` is the pure page plan the tests read; `buildInsertsPdf` draws it.
+// it is a disc or label page. `planInserts` is the pure page plan the tests read; `buildInsertsPdf` draws it. CAP-150
+// (ADR-016, v0.10): the catalogue number `Nº 0042` as the label's 5th line, on the disc front next to the year and in
+// each sheet index cell.
 import { formatLocationCode, type Album, type Cap } from '@capcollector/shared';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
 
+import { catalogLabel } from '../cap/catalog.js';
 import { countryName } from '../i18n/countries.js';
 import { locale, t } from '../i18n/i18n.js';
 import { MATERIAL_LABEL, TYPE_LABEL } from '../i18n/labels.js';
@@ -163,10 +166,12 @@ export interface LabelText {
   readonly variant?: string;
   /** The localised country name, and the ISO code used when the name doesn't fit. */
   readonly country?: { readonly name: string; readonly code: string };
+  /** v0.10 (ADR-016, CAP-150): the catalogue number as shown, `Nº 0042`; absent for a cap without one. */
+  readonly catalog?: string;
 }
 
 export interface LabelLine {
-  readonly role: 'type' | 'brand' | 'variant' | 'country';
+  readonly role: 'type' | 'brand' | 'variant' | 'country' | 'catalog';
   readonly text: string;
   readonly size: number;
   readonly bold: boolean;
@@ -178,6 +183,8 @@ export const LABEL_TYPE_PT = 5.5;
 export const LABEL_BRAND_MAX_PT = 9;
 export const LABEL_VARIANT_MAX_PT = 6;
 export const LABEL_COUNTRY_PT = 5.5;
+/** The catalogue number at the bottom (physical-link.md § Inside labels, line 5: small, 5–6 pt). */
+export const LABEL_CATALOG_PT = 5.5;
 /** Nothing is drawn smaller (physical-link.md § Inside labels). */
 export const LABEL_MIN_PT = 5;
 const STEP_PT = 0.25;
@@ -220,10 +227,27 @@ function fitSize(text: string, max: number, bold: boolean, dy: number, measure: 
 /**
  * The lines of an inside label (physical-link.md § Inside labels): type in small capitals, the brand bold at the
  * largest size from 9 pt that fits in at most 2 lines inside the text circle's chords, the variant on 1 line from
- * 6 pt, then the country name (or its ISO code). Nothing below 5 pt; still too long ends in "…". Missing fields are
- * skipped and the block stays vertically centred.
+ * 6 pt, then the country name (or its ISO code), and last the catalogue number (v0.10, CAP-150). Nothing below 5 pt;
+ * still too long ends in "…". Missing fields are skipped and the block stays vertically centred. The number never
+ * pushes the brand down: when the brand only fits with the variant's line at 5 pt, the variant is shrunk first.
  */
 export function labelLines(text: LabelText, measure: Measure): LabelLine[] {
+  const nominal = layoutLabel(text, measure, LABEL_VARIANT_MAX_PT);
+  if (!text.catalog || !text.variant) return nominal;
+  // The number's line costs the brand room: give the variant's line the minimum size first, and keep that layout when
+  // the brand comes out larger or no longer cut.
+  const shrunk = layoutLabel(text, measure, LABEL_MIN_PT);
+  return brandScore(shrunk) > brandScore(nominal) ? shrunk : nominal;
+}
+
+/** How well the brand fits: its size, minus a step when it had to end in "…". */
+function brandScore(lines: readonly LabelLine[]): number {
+  const brand = lines.filter((l) => l.role === 'brand');
+  return (brand[0]?.size ?? 0) - (brand.some((l) => l.text.endsWith('…')) ? 1 : 0);
+}
+
+/** One layout of the label with the variant's line at most `variantPt`. */
+function layoutLabel(text: LabelText, measure: Measure, variantPt: number): LabelLine[] {
   const words = text.brand.trim().split(/\s+/).filter(Boolean);
   const brand = words.join(' ');
   const splits = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
@@ -233,8 +257,9 @@ export function labelLines(text: LabelText, measure: Measure): LabelLine[] {
     const heights = [
       ...(text.type ? [lineHeight(LABEL_TYPE_PT)] : []),
       ...Array.from({ length: brandLines }, () => lineHeight(size)),
-      ...(text.variant ? [lineHeight(LABEL_VARIANT_MAX_PT)] : []),
+      ...(text.variant ? [lineHeight(variantPt)] : []),
       ...(text.country ? [lineHeight(LABEL_COUNTRY_PT)] : []),
+      ...(text.catalog ? [lineHeight(LABEL_CATALOG_PT)] : []),
     ];
     const ys = stack(heights);
     const first = text.type ? 1 : 0;
@@ -294,23 +319,29 @@ export function labelLines(text: LabelText, measure: Measure): LabelLine[] {
     lines.push({ role: 'brand', text: line, size: brandSize, bold: true, dy: layout.brand[i] ?? 0 }),
   );
   let next = 0;
-  if (text.variant) add('variant', text.variant, LABEL_VARIANT_MAX_PT, false, layout.after[next++] ?? 0);
+  if (text.variant) add('variant', text.variant, variantPt, false, layout.after[next++] ?? 0);
   if (text.country) {
-    const dy = layout.after[next] ?? 0;
+    const dy = layout.after[next++] ?? 0;
     const name = fitSize(text.country.name, LABEL_COUNTRY_PT, false, dy, measure);
     if (name !== null) lines.push({ role: 'country', text: text.country.name, size: name, bold: false, dy });
     else add('country', text.country.code, LABEL_COUNTRY_PT, false, dy);
   }
+  if (text.catalog) add('catalog', text.catalog, LABEL_CATALOG_PT, false, layout.after[next] ?? 0);
   return lines;
 }
 
-/** What an inside label shows for `cap`: type, brand, variant, country. Nothing else (no code, QR or year). */
+/**
+ * What an inside label shows for `cap`: type, brand, variant, country and (v0.10) the catalogue number. Nothing else
+ * (no code, QR or year): the number never changes, so it can be printed (ADR-016).
+ */
 export function labelText(cap: Cap): LabelText {
+  const catalog = catalogLabel(cap);
   return {
     ...(cap.type ? { type: t(TYPE_LABEL[cap.type]).toLocaleUpperCase(locale()) } : {}),
     brand: cap.brand,
     ...(cap.variant ? { variant: cap.variant } : {}),
     ...(cap.country ? { country: { name: countryName(cap.country), code: cap.country } } : {}),
+    ...(catalog === null ? {} : { catalog }),
   };
 }
 
@@ -443,10 +474,21 @@ function drawFront(d: Drawer, cap: Cap, slot: DiscSlot, diameter: number): void 
   const code = cap.location ? formatLocationCode(cap.location) : '';
   d.centred(code, cx, cy - r * 0.38, chord(r, r * 0.55) - 2, 13, { bold: true, min: 6 });
   d.centred(cap.brand, cx, cy + r * 0.22, chord(r, r * 0.3) - 2, 8, { min: 4.5 });
-  const small = [cap.country, cap.year === undefined ? undefined : String(cap.year)]
+  d.centred(discSmallLine(cap), cx, cy + r * 0.55, chord(r, r * 0.65) - 2, 6, { min: 4, color: MUTED });
+}
+
+/** The disc front's small line: ISO country · year · `Nº 0042` (physical-link.md § Insert discs, v0.10). */
+export function discSmallLine(cap: Cap): string {
+  return [cap.country, cap.year === undefined ? undefined : String(cap.year), catalogLabel(cap) ?? undefined]
     .filter(Boolean)
     .join(t('collection.separator'));
-  d.centred(small, cx, cy + r * 0.55, chord(r, r * 0.65) - 2, 6, { min: 4, color: MUTED });
+}
+
+/** The sheet index cell's bottom line: year · `Nº 0042` (physical-link.md § Sheet index, v0.10). */
+export function indexSmallLine(cap: Cap): string {
+  return [cap.year === undefined ? undefined : String(cap.year), catalogLabel(cap) ?? undefined]
+    .filter(Boolean)
+    .join(t('collection.separator'));
 }
 
 function drawBack(d: Drawer, cap: Cap, slot: DiscSlot, diameter: number): void {
@@ -529,8 +571,7 @@ function drawIndex(d: Drawer, input: InsertsInput, sheet: IndexSheet, g: IndexGe
       const code = formatLocationCode({ kind: 'album', album: album.letter, sheet: sheet.sheet, pocket: n });
       d.centred(code, cx, cy - pocketR * 0.4, pocketR * 1.6, 7, { bold: true, min: 4 });
       d.centred(capName(cap), cx, cy + pocketR * 0.15, pocketR * 1.8, 6.5, { min: 3.5 });
-      if (cap.year !== undefined)
-        d.centred(String(cap.year), cx, cy + pocketR * 0.55, pocketR * 1.4, 5.5, { min: 3.5, color: MUTED });
+      d.centred(indexSmallLine(cap), cx, cy + pocketR * 0.55, pocketR * 1.6, 5.5, { min: 3.5, color: MUTED });
     }
   }
 }

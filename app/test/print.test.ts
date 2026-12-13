@@ -12,10 +12,13 @@ import { renderApp, type AppHandle } from '../src/app';
 import type { ApiClient, RequestOptions } from '../src/api/client';
 import type { AppContext } from '../src/context';
 import { countryName } from '../src/i18n/countries';
-import { t } from '../src/i18n/i18n';
+import { setLanguage, t } from '../src/i18n/i18n';
 import {
   buildInsertsPdf,
+  discSmallLine,
+  indexSmallLine,
   LABEL_BRAND_MAX_PT,
+  LABEL_CATALOG_PT,
   LABEL_MIN_PT,
   labelLines,
   labelText,
@@ -564,5 +567,108 @@ describe('inside labels (CAP-123)', () => {
     };
     tick('discs');
     expect(el.querySelector('[data-paper]')?.textContent).toBe(t('print.paperHint'));
+  });
+});
+
+// ── catalogue number in print (CAP-150, ADR-016; physical-link.md § Inside labels line 5, § Insert discs, § Sheet index) ──
+
+describe('catalogue number in print (CAP-150)', () => {
+  async function helvetica(): Promise<Measure> {
+    const doc = await PDFDocument.create();
+    const regular = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    return (text, size, isBold) => (isBold ? bold : regular).widthOfTextAtSize(text, size);
+  }
+  /** Every line's box lies inside the 21 mm text circle. */
+  const insideTextCircle = (lines: ReturnType<typeof labelLines>, measure: Measure) =>
+    lines.every((l) => {
+      const halfW = measure(l.text, l.size, l.bold) / PT_PER_MM / 2;
+      const edge = Math.abs(l.dy) + (l.size * 1.2) / PT_PER_MM / 2;
+      return halfW ** 2 + edge ** 2 <= (LABEL_TEXT_MM / 2) ** 2 + 1e-9;
+    });
+
+  afterEach(() => setLanguage('en'));
+
+  it('[T-print-001] a label for a numbered cap ends in "No. 0042" (5–6 pt) inside the 21 mm circle; without a number, no 5th line', async () => {
+    const measure = await helvetica();
+    const numbered = labelLines(
+      labelText(placed(1, 3, 17, { type: 'beer', brand: 'Mahou', variant: 'Clásica', country: 'ES', catalogNo: 42 })),
+      measure,
+    );
+    expect(numbered.map((l) => l.role)).toEqual(['type', 'brand', 'variant', 'country', 'catalog']);
+    const last = numbered.at(-1);
+    expect(last?.text).toBe('No. 0042');
+    expect(last?.size).toBeGreaterThanOrEqual(5);
+    expect(last?.size).toBeLessThanOrEqual(6);
+    expect(LABEL_CATALOG_PT).toBeLessThanOrEqual(6);
+    // At the bottom: below every other line.
+    expect(Math.max(...numbered.map((l) => l.dy))).toBe(last?.dy);
+    expect(insideTextCircle(numbered, measure)).toBe(true);
+    // Still vertically centred.
+    const dys = numbered.map((l) => l.dy);
+    expect((Math.min(...dys) + Math.max(...dys)) / 2).toBeCloseTo(0, 0);
+
+    const plain = labelLines(labelText(placed(2, 3, 18, { brand: 'Mahou', variant: 'Clásica' })), measure);
+    expect(plain.some((l) => l.role === 'catalog')).toBe(false);
+
+    // "Nº" follows the UI language.
+    setLanguage('es');
+    expect(labelText(placed(1, 3, 17, { brand: 'Mahou', catalogNo: 42 })).catalog).toBe('Nº 0042');
+  });
+
+  it('[T-print-002] the disc front and the sheet index cell carry the number next to the year', async () => {
+    const cap = placed(1, 3, 17, { brand: 'Mahou', country: 'ES', year: 1998, catalogNo: 42 });
+    const sep = t('collection.separator');
+    expect(discSmallLine(cap)).toBe(`ES${sep}1998${sep}No. 0042`);
+    expect(indexSmallLine(cap)).toBe(`1998${sep}No. 0042`);
+    const bare = placed(2, 3, 18, { brand: 'Damm', country: 'ES', year: 2001 });
+    expect(discSmallLine(bare)).toBe(`ES${sep}2001`);
+    expect(indexSmallLine(bare)).toBe('2001');
+    expect(indexSmallLine(placed(3, 3, 19, { brand: 'Damm', year: undefined, catalogNo: 7 }))).toBe('No. 0007');
+    setLanguage('es');
+    expect(indexSmallLine(cap)).toBe(`1998${sep}Nº 0042`);
+    // Real bytes with discs, labels and the index: "Nº" draws in WinAnsi Helvetica.
+    const caps = [cap, bare];
+    const doc = await PDFDocument.load(
+      await buildInsertsPdf({
+        album: album() as never,
+        discs: caps,
+        sheets: [{ sheet: 3, caps }],
+        what: PRINT_ALL,
+        printedOn: new Date(TS),
+      }),
+    );
+    expect(doc.getPageCount()).toBe(4);
+  });
+
+  it('[T-print-003] a long brand with a number still fits at ≥ 5 pt; the variant shrinks before the brand', async () => {
+    const measure = await helvetica();
+    const long = {
+      type: 'CERVEZA',
+      brand: 'Cervecería Artesanal del Guadarrama',
+      variant: 'Edición Especial Navidad',
+      country: { name: 'España', code: 'ES' },
+    };
+    const withNo = labelLines({ ...long, catalog: 'No. 0042' }, measure);
+    const brand = withNo.filter((l) => l.role === 'brand');
+    expect(brand.length).toBeGreaterThan(0);
+    for (const line of withNo) expect(line.size).toBeGreaterThanOrEqual(LABEL_MIN_PT);
+    expect(withNo.find((l) => l.role === 'catalog')?.text).toBe('No. 0042');
+    expect(insideTextCircle(withNo, measure)).toBe(true);
+    // The variant never ends up larger than the brand, and the brand is never smaller than it would be with the
+    // variant at its nominal size.
+    const variant = withNo.find((l) => l.role === 'variant');
+    expect(variant?.size).toBeLessThanOrEqual(brand[0]?.size ?? 0);
+    const without = labelLines(long, measure).filter((l) => l.role === 'brand');
+    expect(brand[0]?.size ?? 0).toBeGreaterThanOrEqual(Math.min(without[0]?.size ?? 0, LABEL_BRAND_MAX_PT) - 1);
+
+    // A brand too long even at 5 pt: cut with "…", never below 5 pt, the number still whole.
+    const huge = labelLines(
+      { brand: 'Brauerei Zum Schlüssel Altbier Hausbrauerei Düsseldorf Spezialität Original', catalog: 'No. 12345' },
+      measure,
+    );
+    expect(huge.filter((l) => l.role === 'brand').every((l) => l.size === LABEL_MIN_PT)).toBe(true);
+    expect(huge.find((l) => l.role === 'catalog')?.text).toBe('No. 12345');
+    expect(insideTextCircle(huge, measure)).toBe(true);
   });
 });
