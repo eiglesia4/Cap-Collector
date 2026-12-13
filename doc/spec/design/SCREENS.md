@@ -7,12 +7,12 @@ Live, tappable mockups (Claude Design canvas): https://claude.ai/artifact/GRR9uy
 ## Screen inventory
 | # | Screen | Purpose |
 |---|---|---|
-| 1 | Collection (tab) | grid, search, filter chips, sort; recently added strip (only past 12 caps, unfiltered; a horizontal row of small thumbnails on a tinted band, visibly not part of the grid); the grid has its own heading "All · N" (CAP-115) |
+| 1 | Collection (tab) | grid (each tile shows `Nº 0042`, v0.10), search (a number finds that cap, ADR-016 §3), filter chips, sort (adds «Nº catálogo»); recently added strip (only past 12 caps, unfiltered; a horizontal row of small thumbnails on a tinted band, visibly not part of the grid); the grid has its own heading "All · N" (CAP-115) |
 | 2 | Scan (tab, full-screen) | camera with circular guide; single / batch; library; "Enter manually" |
-| 3 | AI review | pre-filled form, unsure fields highlighted; save / underside photo / ask again. **¿Ya la tienes?** (ADR-014): when the response has `similar`, a banner above the form with one tile per candidate (photo, "Brand · Variant", location code or "sin ubicación", short ID = last 6 of the ULID; tap → Detail sheet); **Es esta** → #4 for that cap; **Es otra** → hide the banner, save as usual. Same banner after "Identify with AI" in #5 |
-| 4 | Already in collection | warning, side-by-side photos (the existing one with its location code and short ID, ADR-014 §4), opt-in field diff; update / variant / discard |
+| 3 | AI review | pre-filled form, unsure fields highlighted; save / underside photo / ask again. **¿Ya la tienes?** (ADR-014): when the response has `similar`, a banner above the form with one tile per candidate (photo, "Brand · Variant", location code or "sin ubicación", `Nº 0042`, or the short ID = last 6 of the ULID for a cap without a number (v0.10); tap → Detail sheet); **Es esta** → #4 for that cap; **Es otra** → hide the banner, save as usual. Same banner after "Identify with AI" in #5 |
+| 4 | Already in collection | warning, side-by-side photos (the existing one with its `Nº 0042` (short ID if it has none), its location code and "Fila · Columna", ADR-014 §4, ADR-016), opt-in field diff; update / variant / discard |
 | 5 | Manual entry | empty form, AI brand suggestions, "save flagged needs review". **Identify with AI** (2026-11-28, CAP-129): once a top photo is attached (crop-checked, ADR-010), a button runs the same check as Scan on that photo: dHash first → near-match opens Already in collection (Back returns to the form, values kept) with no AI call; otherwise the AI fills **only the empty fields**, marked as in AI review, and Save uses `source = bedrock:<model>`. Typed values are never overwritten. One call per photo: the button is disabled until the photo changes |
-| 6 | Cap detail | photos, chips, quantity/forTrade, fields, variants, history, location |
+| 6 | Cap detail | photos, **`Nº 0042` under the title** (§ Catalogue number), chips, quantity/forTrade, fields, variants, history, location (**¿Dónde está?** with row and column, § Catalogue number) |
 | 7 | Album sheet | 6 × 7 grid mirroring the physical sheet; move / swap / sheet photo check; print |
 | 8 | A4 pocket inserts | print template with calibration square and reverse-side sample. "What to print" has three checkboxes, any combination (at least one): **Discs** (under the cap, double-sided) · **Inside labels Ø 25 mm** (go inside the cap; physical-link.md § Inside labels) · **Sheet index**. The preview counts each; the paper hint follows the choice (160 g double-sided for discs; plain paper single-sided for labels only) |
 | 9 | Import (was "Exchange"; renamed 2026-11-28, ADR-012 §6) | **One cap:** download a request bundle (photo + JSON) for an external AI, upload its answer, pending list. **Several caps:** § Multi-import. Backup export/import |
@@ -91,8 +91,10 @@ API, and About works offline.
   opens directly; Detail is not shown in between.
 - **Resume:** while a batch is unfinished, Scan and Collection show a banner "Batch: 4 of 11 — Continue · Abandon".
   Abandon asks for confirmation; saved caps stay saved.
+- **After each Save** (v0.10, ADR-016): a toast "Guardada · Nº 0042" for 4 s, so the owner can write the number on
+  the cap before the next one opens.
 - **Summary** at the end: added n · already in collection n (updated / discarded) · manual n · skipped n
-  (with "Review skipped"), plus a button **Plan albums** (§ Initial layout) when there are caps without a location.
+  (with "Review skipped"), with the list of saved caps and their numbers (`Nº 0042 · Brand · Variant`), plus a button **Plan albums** (§ Initial layout) when there are caps without a location.
 
 ## Multi-import (ADR-012, decided 2026-11-28)
 The UI says **Import / Importar**, never "Exchange / Intercambio". The route `/exchange` and the code names stay.
@@ -107,10 +109,26 @@ Import has two sections: **Una chapa** (the exchange flow of ADR-007) and **Vari
   While it runs: "Importando 3 de 6", with Cancel (which stops after the current cap; saved caps stay).
 - **Step 3, summary**, on the same screen:
   - the counts **Importadas · Ya en la colección · Repetidas en el zip · Posibles duplicados · Con errores**;
-  - one row per file: thumbnail, "Brand · Variant" (or the file name), a status chip, a link to the cap when there
-    is one, and the reason when it failed;
+  - one row per file: thumbnail, `Nº 0042` for a saved cap (v0.10), "Brand · Variant" (or the file name), a status
+    chip, a link to the cap when there is one, and the reason when it failed;
   - buttons: **Ver por revisar** (Collection with the "Por revisar" chip on), **Reintentar fallidas** and
     **Importar otro zip**.
+
+## Catalogue number (ADR-016, decided 2026-12-13)
+Every cap has a catalogue number, `Nº 0042` (es) / `No. 0042` (en), from `formatCatalogNo`. The owner writes it on the
+physical cap. A cap created before the backfill may lack one; then the number is simply not shown (the short ID stands
+in only in the "¿Ya la tienes?" tiles and #4).
+- **Detail (#6):** under the title, large and monospaced: `Nº 0042`. A tap copies "0042" (toast "Copiado").
+- **¿Dónde está? (#6):** the row shows the code in bold, and under it "Álbum A · Hoja 3 · Fila 3 · Columna 5"
+  (`pocketPosition` with that album's `cols`). A box or frame reads "Caja B" / "Marco B". Without a location: "No está
+  en un álbum", as today.
+- **Collection tiles (#1):** `Nº 0042` small, in a corner of the tile.
+- **Search (#1):** a number in the search box (`42`, `0042`, `#42`, `Nº 42`) finds that cap (API `q`, ADR-016 §3).
+  The search placeholder says so: "Marca, texto, A·3·17 o Nº".
+- **Sort (#1):** a new option «Nº catálogo» (`sort=catalog`).
+- **Batch and multi-import:** § Batch mode (toast after each save, numbers in the summary) and § Multi-import (number
+  per saved row).
+- **Print:** physical-link.md (inside labels, discs, sheet index).
 
 ## Paste from another AI (ADR-015, decided 2026-11-29)
 - In the cap form (Edit, Manual entry, AI review), next to the fields: **Pegar texto de otra IA**. A sheet opens with a

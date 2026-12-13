@@ -28,12 +28,13 @@ export const Condition = z.enum(['mint', 'good', 'worn', 'damaged']);
 export type Condition = z.infer<typeof Condition>;
 
 /**
- * Provenance of a record or a change (data-model.md): `manual`, `import`, `bedrock:<modelId>` or
+ * Provenance of a record or a change (data-model.md): `manual`, `import`, `system` (v0.10, ADR-016 §4: a change the
+ * system makes without a user or an AI, e.g. the catalogue-number backfill), `bedrock:<modelId>` or
  * `external:<provider>`. Kept as a pattern, not an enum, so new models/providers need no contract bump.
  */
 export const Source = z
   .string()
-  .regex(/^(manual|import|bedrock:[A-Za-z0-9._:-]+|external:[a-z0-9][a-z0-9._-]*)$/, 'invalid source');
+  .regex(/^(manual|import|system|bedrock:[A-Za-z0-9._:-]+|external:[a-z0-9][a-z0-9._-]*)$/, 'invalid source');
 export type Source = z.infer<typeof Source>;
 
 /** ISO 3166-1 alpha-2, upper case. */

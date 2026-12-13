@@ -84,9 +84,18 @@ export const CapProvenance = z.object({
   aiConfidence: Confidence.optional(),
 });
 
+/**
+ * v0.10 (ADR-016): the catalogue number — sequential per user, server-assigned on `POST /caps`, never reused. The owner
+ * writes it on the physical cap; shown as `Nº 0042` (formatCatalogNo).
+ */
+export const CatalogNo = z.number().int().min(1);
+export type CatalogNo = z.infer<typeof CatalogNo>;
+
 export const Cap = z
   .object({
     capId: Ulid,
+    /** v0.10 (ADR-016): server-assigned, response-only. Absent only on caps created before the backfill (ADR-016 §4). */
+    catalogNo: CatalogNo.optional(),
     status: CapStatus,
     images: CapImages,
     createdAt: Instant,
@@ -145,6 +154,8 @@ export const CapPatch = z
     variantOf: patchOptional(Ulid),
     /** Never patchable: location has its own route (`PUT/DELETE /caps/{id}/location`). Present → 422. */
     location: z.never().optional(),
+    /** Never patchable (v0.10, ADR-016 §1): server-owned. Present → 422. */
+    catalogNo: z.never().optional(),
     images: CapImages.optional(),
     status: CapStatus.optional(),
     source: Source.optional(),
@@ -175,3 +186,22 @@ export const CapHistory = z.object({
   note: z.string().max(500).optional(),
 });
 export type CapHistory = z.infer<typeof CapHistory>;
+
+/** Digits a catalogue number is padded to (ADR-016 §1): `42` → `0042`; numbers above 9999 are shown as they are. */
+export const CATALOG_NO_DIGITS = 4;
+
+/** `42` → `0042` (ADR-016 §1). The app adds the localised prefix (`Nº ` / `No. `). */
+export function formatCatalogNo(n: number): string {
+  return String(n).padStart(CATALOG_NO_DIGITS, '0');
+}
+
+/**
+ * Reads a search text as a catalogue number (ADR-016 §3): `42`, `0042`, `#42`, `Nº 42`, `No. 42`, `n°42` → 42.
+ * Anything else (words, a location code, 0, more than 7 digits) → `null`, and the text is searched as usual.
+ */
+export function parseCatalogQuery(text: string): number | null {
+  const m = /^\s*(?:#|n\s*[º°o]\s*\.?|no\.)?\s*(\d{1,7})\s*$/i.exec(text);
+  if (!m?.[1]) return null;
+  const n = Number(m[1]);
+  return n >= 1 ? n : null;
+}

@@ -16,6 +16,7 @@ One table, on-demand capacity, PITR on, TTL attribute `ttl`. Attribute names: `p
 | Refresh token | `USER#<uid>` | `REFRESH#<sha256(token)>` | hashed only; `ttl` = issued + 90 d; rotated on every `/auth/refresh` (v0.2, CAP-19) |
 | Pocket lock | `USER#<uid>` | `LOCK#<albumId>#<sheet>#<pocket>` | occupancy marker written in the cap's transaction (one cap per pocket) |
 | Wishlist item | `USER#<uid>` | `WISH#<id>` | V4 |
+| Catalogue counter | `USER#<uid>` | `COUNTER#catalog` | `last` = the highest catalogue number handed out (v0.10, ADR-016 §2); `UpdateItem ADD last :1` on every `POST /caps` |
 
 `uid` = Apple `sub` of the single allowed user. A cap with an `album` location stores `location.albumId` (server-filled from the letter, v0.2) because GSI1 and `LOCK#` keys take the album id, not the letter. Listing a user's caps = `Query pk = USER#<uid>, begins_with(sk, 'CAP#')`; same prefix pattern for scans, exchange requests and albums.
 
@@ -37,9 +38,10 @@ Not an index: `Query pk = USER#<uid>, begins_with(sk,'CAP#')` with a projection 
 - One cap per pocket: writing a `location` of kind `album` is a transaction that conditionally puts a `LOCK#<albumId>#<sheet>#<pocket>` marker item (`pk = USER#<uid>`, `sk = LOCK#…`, `capId`) — conflict → 409. Moves and swaps update the markers in the same transaction.
 - Every write to a cap appends a `HIST#` item in the same transaction.
 - `forTrade ≤ quantity`; `variantOf ≠ capId` (also in the zod schema).
+- Catalogue number (v0.10, ADR-016): `POST /caps` takes `catalogNo` from the counter **before** the cap's transaction, so a failed create leaves a gap; a number is never reused, a tombstoned cap keeps its own. `PATCH` never changes it. The one-off backfill (`backfill:catalog`) numbers caps without one in `createdAt`, `capId` order, starting after the counter, and writes each cap, its `HIST#` entry (`source: system`) and the counter in one transaction.
 
 ## Enums
 
 Status: `complete | needsReview | unidentified`. Location kind: `album | box | frame`.
-`source` on cap/history: `manual | import | bedrock:<modelId> | external:<provider>`.
+`source` on cap/history: `manual | import | system | bedrock:<modelId> | external:<provider>` (`system`, v0.10: changes the system makes on its own, e.g. the catalogue-number backfill).
 Exchange status: `waiting | answered | reviewed | expired`. Scan outcome: `duplicate | identified | unidentified`.
