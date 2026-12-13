@@ -2,9 +2,11 @@
 // skipped. Counts: added · already in collection (updated / discarded) · manual · discarded · skipped, with "Review
 // skipped" (only those run again). "Plan albums" (CAP-75, physical-link.md § Initial layout: "Plan layout…", which
 // opens on the caps without a location) when the batch left caps without one. Done or Plan albums deletes the batch
-// from the device.
+// from the device. CAP-149 (v0.10): the caps the batch saved, as `Nº 0042 · Brand · Variant` (the number is what the
+// owner writes on each cap).
 import { abandonBatch, batchRunner } from '../batch/run.js';
-import type { Batch } from '../batch/store.js';
+import type { Batch, SavedCap } from '../batch/store.js';
+import { catalogLabel } from '../cap/catalog.js';
 import type { AppContext, Screen } from '../context.js';
 import { t, type MessageKey } from '../i18n/i18n.js';
 import { pathFor } from '../router/routes.js';
@@ -35,6 +37,18 @@ export function batchCounts(batch: Batch): BatchCounts {
     failed: items.filter((i) => i.state === 'failed').length,
     unplaced: items.filter((i) => i.unplaced).length,
   };
+}
+
+/** The caps this batch saved, in batch order. */
+export function savedCaps(batch: Batch): SavedCap[] {
+  return batch.items.flatMap((i) => (i.state === 'resolved' && i.saved ? [i.saved] : []));
+}
+
+/** `Nº 0042 · Brand · Variant`; without a number, `Brand · Variant`. */
+export function savedLine(cap: SavedCap): string {
+  return [catalogLabel(cap), cap.brand, cap.variant]
+    .filter((part): part is string => typeof part === 'string' && part !== '')
+    .join(t('collection.separator'));
 }
 
 export const BatchSummaryScreen: Screen = (ctx: AppContext) => {
@@ -86,6 +100,7 @@ export const BatchSummaryScreen: Screen = (ctx: AppContext) => {
         row('batch.skipped', counts.skipped, 'skipped'),
         counts.failed > 0 && row('batch.failed', counts.failed, 'failed'),
       ),
+      ...savedList(batch),
       ...(counts.skipped > 0
         ? [
             button('batch.reviewSkipped', 'review-skipped', async () => {
@@ -101,3 +116,22 @@ export const BatchSummaryScreen: Screen = (ctx: AppContext) => {
   });
   return el;
 };
+
+function savedList(batch: Batch): HTMLElement[] {
+  const caps = savedCaps(batch);
+  if (caps.length === 0) return [];
+  return [
+    h('h2', { class: 'section-title' }, t('batch.savedList')),
+    h(
+      'ul',
+      { class: 'batch-saved' },
+      ...caps.map((cap) =>
+        h(
+          'li',
+          { attrs: { 'data-saved': cap.capId } },
+          h('a', { attrs: { href: pathFor('capDetail', { id: cap.capId }), 'data-link': true } }, savedLine(cap)),
+        ),
+      ),
+    ),
+  ];
+}

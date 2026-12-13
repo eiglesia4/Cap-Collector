@@ -16,7 +16,7 @@
   "collection.sortCountry": "Country",
   "collection.sortYear": "Year",
   "collection.search": "Search caps",
-  "collection.searchPlaceholder": "Brand, text or A·3·17",
+  "collection.searchPlaceholder": "Brand, text, A·3·17 or No.",
   "collection.filters": "Filters",
   "collection.chipAll": "All",
   "collection.chipNeedsReview": "Needs review",
@@ -702,5 +702,15 @@
   "about.logoLink": "NaevaTec — www.naeva.com",
   "about.trademark": "NaevaTec is a registered trademark of Tikal Technologies, S.L.",
   "about.licence": "© 2026 Naevatec (Tikal Technologies S.L.) · MIT licence",
-  "settings.openAbout": "Open About"
+  "settings.openAbout": "Open About",
+  "catalog.label": "No. {no}",
+  "catalog.saved": "Saved · {label}",
+  "catalog.box": "Box {album}",
+  "catalog.frame": "Frame {album}",
+  "catalog.position": "Album {album} · Sheet {sheet} · Row {row} · Column {col}",
+  "catalog.rowCol": "Row {row} · Column {col}",
+  "catalog.copied": "Copied",
+  "catalog.copyHint": "Copy the number",
+  "collection.sortCatalog": "Catalogue no.",
+  "batch.savedList": "Saved caps"
 }

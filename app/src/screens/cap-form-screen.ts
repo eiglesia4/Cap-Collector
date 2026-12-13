@@ -67,6 +67,7 @@ import { finishBatchItem } from '../batch/run.js';
 import { BatchStrip } from '../components/batch-strip.js';
 import { isOccupied, wireLocation } from '../albums/place.js';
 import { brandSuggestions } from '../cap/brand.js';
+import { SAVED_TOAST_MS, savedText } from '../cap/catalog.js';
 import {
   EMPTY_VALUES,
   imagesFromCap,
@@ -114,7 +115,7 @@ import { SimilarBanner } from '../components/similar-banner.js';
 import { PASTED_SOURCE } from '../capture/paste.js';
 import { CropCheckSheet, type CropCheckDeps } from '../components/crop-check.js';
 import { proposeLocation } from '../components/place-sheet.js';
-import { showToast } from '../components/toast.js';
+import { showToast, TOAST_MS } from '../components/toast.js';
 import { clockOf, type AppContext, type Screen } from '../context.js';
 import { countryName, searchCountries } from '../i18n/countries.js';
 import { t, type MessageKey } from '../i18n/i18n.js';
@@ -1121,11 +1122,14 @@ export function CapForm(ctx: AppContext, options: CapFormOptions): HTMLElement {
       invalidateCollection(ctx);
       releasePreviews();
       const resolution = mode === 'ai-prefilled' || extra?.variantOf !== undefined ? 'saved' : 'manual';
-      if (!(await finishBatchItem(ctx, scan, resolution, saved.location === undefined))) {
+      const created = !(mode === 'edit' && cap);
+      const inBatch = scan?.batch !== undefined;
+      if (!(await finishBatchItem(ctx, scan, resolution, saved.location === undefined, created ? saved : undefined))) {
         if (scan) ctx.capture.clear();
         ctx.navigate(pathFor('capDetail', { id: saved.capId }));
       }
-      showToast(t('form.saved'));
+      // CAP-149 (SCREENS.md § Batch mode "After each Save"): a new cap's number, "Guardada · Nº 0042", 4 s in a batch.
+      showToast(created ? savedText(saved) : t('form.saved'), document, inBatch ? SAVED_TOAST_MS : TOAST_MS);
     } catch (error) {
       // A 409 is the pocket taken meanwhile (CAP-50): its `errors[]` names a cap id, not a form field.
       serverErrors = isOccupied(error)

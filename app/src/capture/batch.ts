@@ -21,7 +21,7 @@
 import type { AnalyseRequest, AnalyseResponse, ImageRef } from '@capcollector/shared';
 
 import { HttpError, ProblemError } from '../api/errors.js';
-import type { Batch, BatchItem, BatchResolution, BatchStore } from '../batch/store.js';
+import type { Batch, BatchItem, BatchResolution, BatchStore, SavedCap } from '../batch/store.js';
 import { hammingDistance } from '../images/dhash.js';
 import type { CapPhoto } from '../images/resize.js';
 import type { CaptureSession } from './context.js';
@@ -52,7 +52,7 @@ export interface BatchRunner {
   session(index: number): CaptureSession | null;
   /** Where a `ready` item is reviewed (Already / AI review / Manual entry). */
   routeOf(index: number): string | null;
-  resolve(index: number, resolution: BatchResolution, unplaced: boolean): Promise<void>;
+  resolve(index: number, resolution: BatchResolution, unplaced: boolean, saved?: SavedCap): Promise<void>;
   skip(index: number): Promise<void>;
   retry(index: number): Promise<void>;
   /** "Review skipped": skipped items wait again, in order. */
@@ -174,8 +174,13 @@ export function createBatchRunner(initial: Batch, deps: BatchRunDeps): BatchRunn
       if (!it || it.state !== 'ready' || it.scanId === undefined) return null;
       return it.response && !it.unavailable ? routeFor(it.response) : manualEntryPath(it.scanId);
     },
-    async resolve(index, resolution, unplaced) {
-      update(index, { state: 'resolved', resolution, ...(unplaced ? { unplaced: true as const } : {}) });
+    async resolve(index, resolution, unplaced, saved) {
+      update(index, {
+        state: 'resolved',
+        resolution,
+        ...(unplaced ? { unplaced: true as const } : {}),
+        ...(saved ? { saved } : {}),
+      });
       pump();
       await writes;
     },

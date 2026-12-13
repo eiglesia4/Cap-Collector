@@ -433,6 +433,7 @@ body {
 }
 
 .cap-link {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -568,6 +569,35 @@ body {
   text-align: center;
 }
 
+/* Catalogue number (CAP-149, ADR-016): small in a tile corner; large and monospaced under the Detail title. */
+.cap-no {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--color-ground);
+  color: var(--color-muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+}
+
+.detail-catalog-no {
+  align-self: center;
+  min-height: var(--touch);
+  margin-top: calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
 /* "All <brand> caps" under the title (CAP-79). */
 .detail-brand-link {
   align-self: center;
@@ -643,6 +673,21 @@ body {
   align-items: center;
   justify-content: space-between;
   min-height: var(--touch);
+}
+
+.where-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.where-position {
+  font-size: 13px;
+}
+
+.where-position[hidden] {
+  display: none;
 }
 
 .detail-variants[hidden] {

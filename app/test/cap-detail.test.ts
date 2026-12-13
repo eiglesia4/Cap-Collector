@@ -179,7 +179,7 @@ describe('cap detail', () => {
       throw new NetworkError('offline');
     });
     expect(text(failing.el, '.history-list')).toBe(t('capDetail.historyFailed'));
-    expect(text(failing.el, '.where-code')).toBe('B');
+    expect(text(failing.el, '.where-code')).toBe(t('catalog.box', { album: 'B' }));
     expect(text(failing.el, '.detail-chips')).toBe(t('capDetail.unidentified'));
     expect(failing.el.querySelector<HTMLElement>('.detail-variants')?.hidden).toBe(true);
 

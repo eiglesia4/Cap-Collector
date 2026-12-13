@@ -2,19 +2,21 @@
 // ADR-004): the runner (order, current + 2 in flight, one analyse per cap with its own scanId and dHash, the
 // intra-batch dHash guard, 503 → manual entry, failed → Retry, resume without re-analysing), the hub routing each
 // outcome to screens 3/4/5 with the strip, Save / Discard advancing to the next item (no Detail, no location when
-// "Propose next free pocket" is off), Skip / Stop, the banner's Abandon, and the summary with Plan albums.
+// "Propose next free pocket" is off), Skip / Stop, the banner's Abandon, and the summary with Plan albums. CAP-149:
+// the "Saved · No. 0042" toast after each Save and the saved caps with their numbers in the summary.
 import { AnalyseResponse, type AnalyseRequest, type ImageRef } from '@capcollector/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ApiClient, RequestOptions } from '../src/api/client';
 import { ProblemError } from '../src/api/errors';
+import { SAVED_TOAST_MS } from '../src/cap/catalog';
 import { memoryBatchStore, type Batch, type BatchItem, type BatchStore } from '../src/batch/store';
 import { BATCH_DHASH_GUARD, createBatchRunner, PREFETCH, type BatchRunDeps } from '../src/capture/batch';
 import type { AppContext } from '../src/context';
 import { t } from '../src/i18n/i18n';
 import { matchRoute } from '../src/router/routes';
 import { BatchView } from '../src/screens/batch-screen';
-import { batchCounts, BatchSummaryScreen } from '../src/screens/batch-summary-screen';
+import { batchCounts, BatchSummaryScreen, savedCaps, savedLine } from '../src/screens/batch-summary-screen';
 import { ScanReviewScreen } from '../src/screens/cap-form-screen';
 import { CollectionScreen } from '../src/screens/collection-screen';
 import { ScanDuplicateScreen } from '../src/screens/scan-duplicate-screen';
@@ -317,7 +319,8 @@ async function batchContext(batch: Batch, outcomes: (AnalyseResponse['outcome'] 
         ...(outcome === 'duplicate' ? { match: { capId: ulid(7), hammingDistance: 2, by: 'dhash' } } : {}),
       };
     } else if (path === '/caps' && method === 'POST') {
-      value = wireCap(500 + calls.length, { ...(opts.body as object) });
+      // CAP-149: the API numbers every new cap (v0.10).
+      value = wireCap(500 + calls.length, { catalogNo: 42, ...(opts.body as object) });
     } else if (path === `/caps/${ulid(7)}`) {
       value = wireCap(7, { brand: 'Mahou' });
     } else if (path.startsWith('/caps?')) {
@@ -550,5 +553,56 @@ describe('batch run screens', () => {
     await settle();
     expect(none.textContent).toContain(t('batch.none'));
     expect(noHub.textContent).toContain(t('batch.none'));
+  });
+});
+
+describe('batch catalogue numbers (CAP-149)', () => {
+  it('[T-app-302] after each Save a toast "Saved · No. 0042" stays 4 s, and the item keeps the saved cap', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const { ctx, hub } = await batchContext(batchOf([item(0, H0), item(1, DISTINCT[0]!)]), ['identified']);
+    hub();
+    await settle();
+    const review = ScanReviewScreen(ctx, matchRoute('/scan/review')!);
+    document.body.replaceChildren(review);
+    timers.mockClear();
+    submit(review);
+    await settle();
+    expect(lastNav(ctx)).toBe('/scan/batch');
+    expect(document.querySelector('.toast')?.textContent).toBe(
+      t('catalog.saved', { label: t('catalog.label', { no: '0042' }) }),
+    );
+    expect(timers.mock.calls.some(([, ms]) => ms === SAVED_TOAST_MS)).toBe(true);
+    expect(SAVED_TOAST_MS).toBe(4000);
+    timers.mockRestore();
+    const saved = (await ctx.batch.store.current())?.items[0]?.saved;
+    expect(saved).toMatchObject({ brand: 'Mahou', catalogNo: 42 });
+  });
+
+  it('[T-app-303] the summary lists the saved caps as "No. 0042 · Brand · Variant" (no number → Brand · Variant), linked to Detail', async () => {
+    const done: BatchItem[] = [
+      item(0, H0, {
+        state: 'resolved',
+        resolution: 'saved',
+        saved: { capId: ulid(41), catalogNo: 42, brand: 'Mahou', variant: 'Clásica' },
+      }),
+      item(1, DISTINCT[0]!, { state: 'resolved', resolution: 'discarded' }),
+      item(2, DISTINCT[1]!, { state: 'resolved', resolution: 'manual', saved: { capId: ulid(43), brand: 'Daura' } }),
+    ];
+    expect(savedCaps(batchOf(done)).map((c) => c.capId)).toEqual([ulid(41), ulid(43)]);
+    const { ctx } = await batchContext(batchOf(done), []);
+    const summary = BatchSummaryScreen(ctx, matchRoute('/scan/batch/summary')!);
+    document.body.replaceChildren(summary);
+    await settle();
+    const rows = [...summary.querySelectorAll<HTMLElement>('.batch-saved li')];
+    const sep = t('collection.separator');
+    expect(rows.map((r) => r.textContent)).toEqual([`No. 0042${sep}Mahou${sep}Clásica`, 'Daura']);
+    expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe(`/cap/${ulid(41)}`);
+
+    // Nothing saved: no list.
+    expect(savedLine({ capId: ulid(44), catalogNo: 12345, brand: 'Ámbar' })).toBe(`No. 12345${sep}Ámbar`);
+    await ctx.batch.store.save(batchOf([item(0, H0, { state: 'resolved', resolution: 'discarded' })]));
+    const empty = BatchSummaryScreen(ctx, matchRoute('/scan/batch/summary')!);
+    await settle();
+    expect(empty.querySelector('.batch-saved')).toBeNull();
   });
 });

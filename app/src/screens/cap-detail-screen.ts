@@ -4,10 +4,14 @@
 // "Where is it?", the "Same brand" carousel and the history list. Data: `GET /caps/{capId}`, `/history` and
 // `GET /caps?q=<brand>` (openapi.yaml); delete is a tombstone (`DELETE`, ADR-006) followed by an undo-less "Deleted"
 // toast in V1 (restore is V2). Under the title, "All <brand> caps" opens Collection filtered by brand (CAP-79).
-import { Cap, formatLocationCode, Location, type CapHistory } from '@capcollector/shared';
+// CAP-149 (ADR-016, SCREENS.md § Catalogue number): `Nº 0042` under the title (a tap copies "0042"), and "Where is it?"
+// with "Álbum A · Hoja 3 · Fila 3 · Columna 5" once `GET /albums` gives the album's `cols` (the code alone until then).
+import { Cap, formatCatalogNo, formatLocationCode, Location, type Album, type CapHistory } from '@capcollector/shared';
 
 import { HttpError, ProblemError } from '../api/errors.js';
 import { rememberCap } from '../albums/known.js';
+import { fetchAlbums } from '../albums/place.js';
+import { catalogLabel, positionText } from '../cap/catalog.js';
 import { sameBrand } from '../cap/brand.js';
 import { CapHistoryListSchema, NoContentSchema } from '../cap/schemas.js';
 import { linkOrigin, shareRequest } from '../cap/share.js';
@@ -135,6 +139,7 @@ export const CapDetailScreen: Screen = (ctx, route) => {
         { class: 'detail-content' },
         photos(cap),
         h('h1', { class: 'screen-title detail-title' }, capTitle(cap)),
+        catalogNumber(cap),
         // CAP-79: "all caps of this brand" (Collection `?brand=`, contracts v0.3).
         h(
           'a',
@@ -367,7 +372,56 @@ function whereIsIt(
       },
     },
     h('span', { class: 'muted' }, t('capDetail.where')),
-    h('strong', { class: 'where-code' }, cap.location ? formatLocationCode(cap.location) : t('capDetail.notInAlbum')),
+    whereText(ctx, cap.location),
+  );
+}
+
+/**
+ * The code in bold and, under it, "Álbum A · Hoja 3 · Fila 3 · Columna 5" (ADR-016 §5). A box or frame reads
+ * "Caja B" / "Marco B"; no location, "Not in an album". The album's `cols` come from `GET /albums`: until it answers,
+ * or when it fails, the code stands alone.
+ */
+function whereText(ctx: AppContext, location: Location | undefined): HTMLElement {
+  if (!location)
+    return h('span', { class: 'where-text' }, h('strong', { class: 'where-code' }, t('capDetail.notInAlbum')));
+  if (location.kind !== 'album') {
+    return h('span', { class: 'where-text' }, h('strong', { class: 'where-code' }, positionText(location, null)));
+  }
+  const line = h('span', { class: 'where-position muted', attrs: { 'data-position': '' } });
+  line.hidden = true;
+  Promise.resolve()
+    .then(() => fetchAlbums(ctx.api))
+    .then((albums: Album[]) => {
+      const text = positionText(location, albums);
+      if (text === null) return;
+      line.textContent = text;
+      line.hidden = false;
+    })
+    .catch(() => undefined);
+  return h('span', { class: 'where-text' }, h('strong', { class: 'where-code' }, formatLocationCode(location)), line);
+}
+
+/** `Nº 0042` under the title, large and monospaced; a tap copies "0042" (toast "Copiado"). Nothing without a number. */
+function catalogNumber(cap: Cap): HTMLElement | false {
+  const label = catalogLabel(cap);
+  if (label === null || cap.catalogNo === undefined) return false;
+  const digits = formatCatalogNo(cap.catalogNo);
+  return h(
+    'button',
+    {
+      class: 'detail-catalog-no',
+      attrs: { type: 'button', 'data-catalog-no': digits, title: t('catalog.copyHint') },
+      on: {
+        click: () => {
+          const clipboard = window.navigator.clipboard as Clipboard | undefined;
+          void clipboard?.writeText(digits).then(
+            () => showToast(t('catalog.copied')),
+            () => undefined,
+          );
+        },
+      },
+    },
+    label,
   );
 }
 

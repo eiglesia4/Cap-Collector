@@ -49,6 +49,7 @@ const SORT_LABEL: Record<Sort, MessageKey> = {
   newest: 'collection.sortNewest',
   country: 'collection.sortCountry',
   year: 'collection.sortYear',
+  catalog: 'collection.sortCatalog',
 };
 
 const numberFormat = () => new Intl.NumberFormat(locale('number'));

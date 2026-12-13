@@ -34,6 +34,16 @@ export interface BatchItem {
   readonly resolution?: BatchResolution;
   /** The saved / updated cap has no location (for Plan albums). */
   readonly unplaced?: true;
+  /** The cap this item saved (CAP-149): the summary lists it as `Nº 0042 · Brand · Variant`. */
+  readonly saved?: SavedCap;
+}
+
+/** What the batch summary shows of a saved cap (SCREENS.md § Batch mode, v0.10). */
+export interface SavedCap {
+  readonly capId: string;
+  readonly catalogNo?: number;
+  readonly brand: string;
+  readonly variant?: string;
 }
 
 export interface Batch {

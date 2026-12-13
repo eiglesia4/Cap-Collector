@@ -8,11 +8,13 @@
 // location, a swap offer when the pocket is taken), then its Detail. A batch item (CAP-84): the batch strip on top, and
 // Update / Discard go to the batch's next item instead of Detail / Collection. Styles: styles/scan-duplicate.css.
 // CAP-133 (ADR-014 §4): the stored cap's location code (or "no location") and short ID under its photo; reached by "Es
-// esta" on a similar cap, the reason line says the owner chose it.
+// esta" on a similar cap, the reason line says the owner chose it. CAP-149 (ADR-016): `Nº 0042` instead of the short ID
+// (kept as fallback) and the pocket's "Fila · Columna".
 import { Cap, formatLocationCode, type CapType, type Closure, type Material } from '@capcollector/shared';
 
 import { HttpError, ProblemError } from '../api/errors.js';
 import { pocketLocation } from '../albums/model.js';
+import { fetchAlbums } from '../albums/place.js';
 import { finishBatchItem } from '../batch/run.js';
 import { BatchStrip } from '../components/batch-strip.js';
 import { capTitle, capImage } from '../components/cap-tile.js';
@@ -161,6 +163,13 @@ export const ScanDuplicateScreen: Screen = (ctx) => {
         (cap) => {
           storedPhoto.replaceChildren(capImage(cap));
           storedWhere.replaceChildren(whereLine(cap));
+          // CAP-149 (SCREENS.md § Catalogue number): "Fila · Columna" once the album's `cols` are known.
+          if (cap.location?.kind === 'album') {
+            Promise.resolve()
+              .then(() => fetchAlbums(ctx.api))
+              .then((albums) => storedWhere.replaceChildren(whereLine(cap, albums)))
+              .catch(() => undefined);
+          }
           body.replaceChildren(...review(ctx, el, session, match, cap, () => revoke(preview)));
         },
         (error: unknown) => {

@@ -3,9 +3,11 @@
 // photo-format card and one line of how-to; step 2, upload one zip (drop zone on the web, "Elegir zip" everywhere;
 // loose images + JSONs too), checked against MULTI_IMPORT_LIMITS before any image is decoded, then "Importando n de N"
 // with Cancel; step 3, the summary on the same screen — the five counts, one row per file pair, and "Ver por revisar",
-// "Reintentar fallidas", "Importar otro zip". The work itself is exchange/multi-import.ts.
+// "Reintentar fallidas", "Importar otro zip". The work itself is exchange/multi-import.ts. CAP-149 (v0.10): `Nº 0042` on
+// each saved row.
 import { MULTI_IMPORT_LIMITS, MULTI_IMPORT_TEMPLATE, multiImportInstructions, type Cap } from '@capcollector/shared';
 
+import { catalogLabel } from '../cap/catalog.js';
 import { defaultPlace } from '../capture/place.js';
 import { newUlid } from '../capture/ulid.js';
 import { invalidateCollection } from '../collection/state.js';
@@ -263,6 +265,8 @@ export function MultiImportSection(ctx: AppContext, options: MultiImportOptions)
       'li',
       { class: 'multi-import-tile', attrs: { 'data-row': row.name, 'data-row-status': state } },
       thumb(row),
+      row.catalogNo !== undefined &&
+        h('span', { class: 'multi-import-no', attrs: { 'data-catalog-no': '' } }, catalogLabel(row)),
       h('span', { class: 'multi-import-name' }, row.title ?? row.name),
       h('span', { class: `chip chip--${state}`, attrs: { 'data-status-chip': state } }, t(STATUS_LABEL[state])),
       row.capId &&
