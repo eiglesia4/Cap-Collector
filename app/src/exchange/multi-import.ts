@@ -80,6 +80,8 @@ export interface ImportRow {
   detail?: string;
   /** The cap saved for this row. */
   capId?: string;
+  /** Its catalogue number (v0.10, CAP-149), shown as `Nº 0042` on the summary row. */
+  catalogNo?: number;
   /** The existing cap it matched (dHash: in collection; brand + variant: possible duplicate). */
   matchCapId?: string;
   /** "Brand · Variant" once the JSON is read. */
@@ -306,6 +308,7 @@ async function importRow(
   try {
     const cap = await deps.api.request('/caps', { method: 'POST', body, schema: Cap });
     row.capId = cap.capId;
+    if (cap.catalogNo !== undefined) row.catalogNo = cap.catalogNo;
     imported.push(photo.dhash);
     if (possible) {
       row.status = 'possibleDuplicate';

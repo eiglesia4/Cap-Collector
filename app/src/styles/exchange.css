@@ -217,3 +217,10 @@ pre.multi-import-text {
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+
+/* Catalogue number on a saved row (CAP-149). */
+.multi-import-no {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+}

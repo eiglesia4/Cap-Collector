@@ -229,13 +229,14 @@ describe('collection screen', () => {
     const cleared = gridParams(paths).at(-1);
     expect([cleared?.get('country'), cleared?.get('status'), cleared?.get('q')]).toEqual([null, null, 'A·3·17']);
 
-    // Sort sheet: brand · newest · country · year; the chosen one is checked and sent.
+    // Sort sheet: brand · newest · country · year · catalogue no. (CAP-149); the chosen one is checked and sent.
     const sorts = [...el.querySelectorAll<HTMLElement>('[data-sort]')];
     expect(sorts.map((s) => s.textContent)).toEqual([
       t('collection.sortBrand'),
       t('collection.sortNewest'),
       t('collection.sortCountry'),
       t('collection.sortYear'),
+      t('collection.sortCatalog'),
     ]);
     el.querySelector<HTMLButtonElement>('[data-sort="country"]')?.click();
     await vi.advanceTimersByTimeAsync(0);

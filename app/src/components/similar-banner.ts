@@ -1,37 +1,43 @@
 // "¿Ya la tienes?" (ADR-014 §3, CAP-133; SCREENS.md #3 and #5 after "Identify with AI"): one tile per similar cap of
-// an analyse answer — photo, "Brand · Variant", location code or "no location", short ID (last 6 of the ULID) and,
+// an analyse answer — photo, "Brand · Variant", location code or "no location", `Nº 0042` (short ID only as fallback, CAP-149) and,
 // from 2 matching fields on, "N details match". The caps come from `GET /caps/{id}` (at most 3, in parallel); one that
 // fails to load is left out. Tapping a tile opens its details in a sheet over the form (the form is untouched); "Es
 // esta" (on the tile or in the sheet) hands the cap to the caller, which opens Already in collection; "Es otra" hides
 // the banner. Also the location / short-ID line Already in collection (#4) shows next to the stored photo (§4).
-import { Cap, formatLocationCode, type SimilarCap } from '@capcollector/shared';
+import { Cap, formatLocationCode, type Album, type SimilarCap } from '@capcollector/shared';
 
+import { capRef, rowColText } from '../cap/catalog.js';
 import type { AppContext } from '../context.js';
 import { t } from '../i18n/i18n.js';
 import { h } from '../ui/dom.js';
 import { capImage, capSubtitle, capTitle } from './cap-tile.js';
 
-/** Characters of the ULID shown as the short ID (ADR-014 §3). */
-export const SHORT_ID_LENGTH = 6;
-
-/** "…7KQ2XA": the last 6 characters of a cap's ULID. */
-export function shortId(capId: string): string {
-  return t('similar.shortId', { id: capId.slice(-SHORT_ID_LENGTH) });
-}
+export { SHORT_ID_LENGTH, shortId } from '../cap/catalog.js';
 
 /** The cap's location code (`A·3·17`), or "no location". */
 export function locationText(cap: Cap): string {
   return cap.location ? formatLocationCode(cap.location) : t('similar.noLocation');
 }
 
-/** Location and short ID of a cap, as one muted line (tiles, the sheet and Already in collection #4). */
-export function whereLine(cap: Cap): HTMLElement {
+/**
+ * Location and reference of a cap, as one muted line (tiles, the sheet and Already in collection #4). The reference is
+ * the catalogue number, `Nº 0042`, or the short ID for a cap without one (ADR-016 §6, CAP-149). With `albums` (#4) the
+ * "Fila 3 · Columna 5" of an album pocket follows the code.
+ */
+export function whereLine(cap: Cap, albums: readonly Album[] | null = null): HTMLElement {
+  const rowCol = rowColText(cap.location, albums);
   return h(
     'p',
     { class: 'similar-where muted' },
     h('span', { attrs: { 'data-location': '' } }, locationText(cap)),
+    rowCol !== null && t('collection.separator'),
+    rowCol !== null && h('span', { attrs: { 'data-row-col': '' } }, rowCol),
     t('collection.separator'),
-    h('span', { attrs: { 'data-short-id': '' } }, shortId(cap.capId)),
+    h(
+      'span',
+      { attrs: cap.catalogNo === undefined ? { 'data-short-id': '' } : { 'data-catalog-no': '' } },
+      capRef(cap),
+    ),
   );
 }
 

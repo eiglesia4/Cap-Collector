@@ -214,7 +214,13 @@ describe('"¿Ya la tienes?" banner (CAP-133)', () => {
     document.body.replaceChildren(dup);
     await settle();
     expect($(dup, '.duplicate-reason').textContent).toBe(t('scanDuplicate.chosen'));
-    expect(calls.at(-1)?.path).toBe(`/caps/${PLACED}`);
+    // CAP-149: the albums follow the cap, for the pocket's "Fila · Columna".
+    expect(
+      calls
+        .filter((c) => c.method === 'GET')
+        .map((c) => c.path)
+        .slice(-2),
+    ).toEqual([`/caps/${PLACED}`, '/albums']);
     expect(dup.querySelector('[data-action="update"], .duplicate-actions button')).not.toBeNull();
 
     // Back: AI review again, with the AI's answer, the banner and what was typed.

@@ -1,10 +1,11 @@
 // Collection query (CAP-23, SCREENS.md #1): what the search field, the filter chips and the sort sheet select, and its
 // mapping 1:1 onto the `GET /caps` query parameters (openapi.yaml § /caps). One value per dimension — the API takes a
 // single `type` and a single `country` — and chips of different dimensions combine with AND. CAP-79 (contracts v0.3):
-// `brand` (exact brand, normalised by the API), linked from Stats and Detail as `/?brand=Mahou`.
+// `brand` (exact brand, normalised by the API), linked from Stats and Detail as `/?brand=Mahou`. CAP-149 (v0.10,
+// ADR-016 §3): `sort=catalog` (catalogue number ascending); a number typed in `q` is read by the API.
 import { CapType, CountryCode, type Cap } from '@capcollector/shared';
 
-export const SORTS = ['brand', 'newest', 'country', 'year'] as const;
+export const SORTS = ['brand', 'newest', 'country', 'year', 'catalog'] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** Page size of the grid (openapi default 60, max 200). */

@@ -94,7 +94,9 @@ async function setup(
     if (path.startsWith('/caps?')) return { items: options.stored ?? [] };
     if (path === '/caps' && method === 'POST') {
       if ((body as { brand: string }).brand === options.failCapsFor) return new Error('500');
-      return wireCap((saved += 1), body as Record<string, unknown>);
+      // CAP-149: the API numbers every new cap (v0.10): 0041, 0042…
+      saved += 1;
+      return wireCap(saved, { catalogNo: 40 + saved, ...(body as Record<string, unknown>) });
     }
     return undefined;
   };
@@ -516,6 +518,20 @@ describe('multi-import summary grid and unknown brands (CAP-135)', () => {
     // No stretched images: the thumbnail is not the full-width Collection `cap-thumb` class any more.
     expect(env.el.querySelector('[data-multi="summary"] .cap-thumb')).toBeNull();
     expect(env.el.querySelector('.multi-import-rows, .multi-import-row')).toBeNull();
+  });
+
+  it('[T-app-304] each saved row shows its catalogue number "No. 00NN"; a row that saved nothing shows none (CAP-149)', async () => {
+    const env = await setup({ failCapsFor: 'Grimbergen' });
+    await env.upload([zipFile()]);
+    const tiles = [...env.el.querySelectorAll<HTMLElement>('[data-multi="summary"] li.multi-import-tile')];
+    const saved = tiles.filter((tile) => tile.querySelector('[data-open="cap"]') !== null);
+    const unsaved = tiles.filter((tile) => tile.querySelector('[data-open="cap"]') === null);
+    expect(saved.length).toBeGreaterThan(0);
+    expect(unsaved.length).toBeGreaterThan(0);
+    const numbers = saved.map((tile) => tile.querySelector('[data-catalog-no]')?.textContent ?? '');
+    for (const n of numbers) expect(n).toMatch(/^No\. \d{4}$/);
+    expect(new Set(numbers).size).toBe(saved.length);
+    for (const tile of unsaved) expect(tile.querySelector('[data-catalog-no]')).toBeNull();
   });
 
   it('[T-app-271] an unknown brand is never sent as known and gets no brand + variant check', async () => {
