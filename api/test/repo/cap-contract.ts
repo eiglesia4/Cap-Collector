@@ -132,6 +132,17 @@ export async function runCapRepositoryContract(repo: CapRepository): Promise<voi
   ).rejects.toBeInstanceOf(BadRequest);
   await expect(repo.list(pager, { limit: 0 })).rejects.toBeInstanceOf(BadRequest);
   await expect(repo.list(pager, { limit: 101 })).rejects.toBeInstanceOf(BadRequest);
+
+  // 10. catalogue counter (CAP-148, ADR-016 §2): starts at 0, ADD 1 per call, per user; uids with caps are listed.
+  const counted = uniq('counted');
+  expect(await repo.catalogCounter(counted)).toBe(0);
+  expect([await repo.nextCatalogNo(counted), await repo.nextCatalogNo(counted)]).toEqual([1, 2]);
+  expect(await repo.catalogCounter(counted)).toBe(2);
+  expect(await repo.catalogCounter(uniq('fresh'))).toBe(0);
+  const uids = await repo.userIds();
+  expect(uids).toContain(uid);
+  expect(uids).toContain(pager);
+  expect(uids).not.toContain(counted);
 }
 
 /**

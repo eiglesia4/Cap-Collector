@@ -8,6 +8,7 @@ import {
   brandGsi2,
   capPk,
   capSk,
+  catalogCounterSk,
   exchangeSk,
   historySk,
   locationGsi1,
@@ -15,7 +16,14 @@ import {
   scanSk,
   userPk,
 } from '@capcollector/shared';
-import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  ScanCommand,
+  TransactWriteCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 
 import { Conflict } from '../../src/lib/errors.js';
@@ -36,7 +44,7 @@ const TABLE = 'cap-test-table';
 const UID = 'apple-sub-1';
 const ALBUM_ID = '01JBF6Z3Q8K2M4N6P8R0S2ALBM';
 
-type Cmd = GetCommand | PutCommand | QueryCommand | TransactWriteCommand;
+type Cmd = GetCommand | PutCommand | QueryCommand | TransactWriteCommand | UpdateCommand | ScanCommand;
 
 function recorder(reply: (c: Cmd) => unknown = () => ({})) {
   const sent: Cmd[] = [];
@@ -526,5 +534,82 @@ describe('DynamoCapRepository keys', () => {
     );
     await expect(broken.rotate(UID, 'abc', item, 1)).rejects.toThrow('down');
     await expect(broken.create(UID, item)).rejects.toThrow('down');
+  });
+});
+
+describe('DynamoCapRepository catalogue number (CAP-148)', () => {
+  it('[T-api-129] counter: ADD last :1 with UPDATED_NEW on COUNTER#catalog; backfill transaction conditions (cap unchanged and unnumbered, counter from the value read); user scan follows pages', async () => {
+    const counter = { pk: userPk(UID), sk: catalogCounterSk };
+    let scans = 0;
+    const { sent, repo } = recorder((c) => {
+      if (c instanceof UpdateCommand) return { Attributes: { last: 5 } };
+      if (c instanceof GetCommand) return { Item: { ...counter, last: 5 } };
+      if (c instanceof ScanCommand) {
+        scans++;
+        return scans === 1
+          ? { Items: [{ pk: userPk(UID) }, { pk: userPk('u2') }], LastEvaluatedKey: { pk: 'x', sk: 'y' } }
+          : { Items: [{ pk: userPk(UID) }] };
+      }
+      return {};
+    });
+
+    expect(await repo.nextCatalogNo(UID)).toBe(5);
+    expect((sent[0] as UpdateCommand).input).toEqual({
+      TableName: TABLE,
+      Key: counter,
+      UpdateExpression: 'ADD #last :one',
+      ExpressionAttributeNames: { '#last': 'last' },
+      ExpressionAttributeValues: { ':one': 1 },
+      ReturnValues: 'UPDATED_NEW',
+    });
+    expect(await repo.catalogCounter(UID)).toBe(5);
+    expect((sent[1] as GetCommand).input).toEqual({ TableName: TABLE, Key: counter });
+
+    expect(await repo.userIds()).toEqual(['u2', UID].sort());
+    expect((sent[2] as ScanCommand).input).toEqual({
+      TableName: TABLE,
+      FilterExpression: 'begins_with(pk, :user) AND begins_with(sk, :cap)',
+      ExpressionAttributeValues: { ':user': userPk(''), ':cap': SK_PREFIX.cap },
+      ProjectionExpression: 'pk',
+    });
+    expect((sent[3] as ScanCommand).input.ExclusiveStartKey).toEqual({ pk: 'x', sk: 'y' });
+
+    const prev = { ...FIXTURE_CAP };
+    delete prev.location;
+    const ts = nextTs();
+    const history = { ...makeHistory(prev.capId, 'updated', ts), source: 'system' as const };
+    const write = (n: number) => ({ cap: { ...prev, catalogNo: n, updatedAt: ts }, history });
+    for (const [expected, n] of [
+      [0, 1],
+      [5, 6],
+    ] as const) {
+      sent.length = 0;
+      await repo.assignCatalogNo(UID, { cap: prev }, write(n), expected);
+      const [capPut, histPut, counterPut] = transactItems(sent[0]);
+      expect(capPut?.Put).toMatchObject({
+        Item: { pk: userPk(UID), sk: capSk(prev.capId), catalogNo: n },
+        ConditionExpression: 'updatedAt = :prevUpdatedAt AND attribute_not_exists(catalogNo)',
+        ExpressionAttributeValues: { ':prevUpdatedAt': prev.updatedAt },
+      });
+      expect(histPut?.Put?.Item).toMatchObject({ pk: capPk(prev.capId), sk: historySk(ts), source: 'system' });
+      expect(counterPut?.Put).toEqual(
+        expected === 0
+          ? { TableName: TABLE, Item: { ...counter, last: n }, ConditionExpression: 'attribute_not_exists(pk)' }
+          : {
+              TableName: TABLE,
+              Item: { ...counter, last: n },
+              ConditionExpression: '#last = :expectedLast',
+              ExpressionAttributeNames: { '#last': 'last' },
+              ExpressionAttributeValues: { ':expectedLast': expected },
+            },
+      );
+    }
+
+    const cancelled = Object.assign(new Error('x'), { name: 'TransactionCanceledException' });
+    const failing = recorder(() => cancelled).repo;
+    await expect(failing.assignCatalogNo(UID, { cap: prev }, write(6), 5)).rejects.toBeInstanceOf(Conflict);
+    const empty = recorder(() => ({})).repo;
+    expect(await empty.catalogCounter(UID)).toBe(0);
+    await expect(empty.nextCatalogNo(UID)).rejects.toThrow(/no number/);
   });
 });
