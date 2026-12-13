@@ -23,9 +23,11 @@ import {
   type Item,
   type Key,
   type Op,
+  counterKey,
   decodeCursor,
   encodeCursor,
   gsi1Pk,
+  planAssignCatalogNo,
   toIndexEntry,
   gsi2Pk,
   gsi2VariantPrefix,
@@ -94,11 +96,13 @@ export class MemoryTable {
       const ok =
         o.op === 'delete'
           ? cur?.capId === o.ifCapId
-          : 'ifNotExists' in o
-            ? cur === undefined
-            : 'ifCapId' in o
-              ? cur?.capId === o.ifCapId
-              : cur?.updatedAt === o.ifUpdatedAt;
+          : o.op === 'counter'
+            ? (cur === undefined && o.ifLast === 0) || (cur !== undefined && cur.last === o.ifLast)
+            : 'ifNotExists' in o
+              ? cur === undefined
+              : 'ifCapId' in o
+                ? cur?.capId === o.ifCapId
+                : cur?.updatedAt === o.ifUpdatedAt && !('ifNoCatalogNo' in o && cur.catalogNo !== undefined);
       if (!ok) throw new Conflict('The record changed or the target is taken');
     }
     for (const o of ops) {
@@ -121,6 +125,16 @@ export class MemoryTable {
     const last = slice.at(-1);
     const more = start + slice.length < all.length;
     return { items: slice.map(clone), ...(more && last ? { lastKey: { pk: last.pk, sk: last.sk } } : {}) };
+  }
+
+  /** Like a table Scan for cap items: every uid whose partition holds a cap (the catalogue backfill, CAP-148). */
+  userIdsWithCaps(): string[] {
+    const prefix = userPk('');
+    const uids = new Set<string>();
+    for (const i of this.items.values()) {
+      if (i.pk.startsWith(prefix) && i.sk.startsWith(SK_PREFIX.cap)) uids.add(i.pk.slice(prefix.length));
+    }
+    return [...uids].sort();
   }
 
   queryIndex(index: 'gsi1' | 'gsi2', pk: string, skPrefix = ''): Item[] {
@@ -162,6 +176,26 @@ export class InMemoryCapRepository implements CapRepository {
     const cap = tombstone(prev.cap, history);
     await this.patch(uid, prev, { cap, history });
     return cap;
+  }
+
+  async nextCatalogNo(uid: string): Promise<number> {
+    // Same effect as `UpdateItem ADD last :1` (creates the counter at 1); JS is single-threaded, so it is atomic here.
+    const next = (await this.catalogCounter(uid)) + 1;
+    this.table.put({ ...counterKey(uid), last: next });
+    return next;
+  }
+
+  async catalogCounter(uid: string): Promise<number> {
+    const last = this.table.get(counterKey(uid))?.last;
+    return typeof last === 'number' ? last : 0;
+  }
+
+  async assignCatalogNo(uid: string, prev: CapPrevious, write: CapWrite, expectedLast: number): Promise<void> {
+    this.table.transact(planAssignCatalogNo(uid, prev, write, expectedLast));
+  }
+
+  async userIds(): Promise<string[]> {
+    return this.table.userIdsWithCaps();
   }
 
   async list(uid: string, opts: CapListOptions = {}): Promise<Page<Cap>> {

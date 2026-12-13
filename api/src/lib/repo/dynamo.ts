@@ -8,8 +8,10 @@ import {
   PutCommand,
   QueryCommand,
   type QueryCommandInput,
+  ScanCommand,
   TransactWriteCommand,
   type TransactWriteCommandInput,
+  UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import {
   type Album,
@@ -34,12 +36,14 @@ import { Conflict } from '../errors.js';
 import {
   type Item,
   type Op,
+  counterKey,
   decodeCursor,
   encodeCursor,
   gsi1Pk,
   gsi2Pk,
   gsi2VariantPrefix,
   pageSize,
+  planAssignCatalogNo,
   planCreate,
   planPatch,
   planSwap,
@@ -73,7 +77,9 @@ import {
 
 /** The slice of the document client the repositories use (aws-sdk-client-mock or a fake can stand in). */
 export interface DocSender {
-  send(command: GetCommand | PutCommand | QueryCommand | TransactWriteCommand): Promise<unknown>;
+  send(
+    command: GetCommand | PutCommand | QueryCommand | TransactWriteCommand | UpdateCommand | ScanCommand,
+  ): Promise<unknown>;
 }
 
 export function createDocumentClient(config: Pick<Config, 'dynamodbEndpoint'>): DynamoDBDocumentClient {
@@ -86,6 +92,22 @@ type TransactItem = NonNullable<TransactWriteCommandInput['TransactItems']>[numb
 /** items.ts plan → TransactItems with the matching ConditionExpressions. */
 export function toTransactItems(tableName: string, ops: Op[]): TransactItem[] {
   return ops.map((o): TransactItem => {
+    if (o.op === 'counter') {
+      // ADR-016 §2/§4: the counter moves only from the value the backfill read (0 = the item does not exist yet).
+      return {
+        Put: {
+          TableName: tableName,
+          Item: o.item,
+          ...(o.ifLast === 0
+            ? { ConditionExpression: 'attribute_not_exists(pk)' }
+            : {
+                ConditionExpression: '#last = :expectedLast',
+                ExpressionAttributeNames: { '#last': 'last' },
+                ExpressionAttributeValues: { ':expectedLast': o.ifLast },
+              }),
+        },
+      };
+    }
     if (o.op === 'delete') {
       return {
         Delete: {
@@ -113,7 +135,10 @@ export function toTransactItems(tableName: string, ops: Op[]): TransactItem[] {
       Put: {
         TableName: tableName,
         Item: o.item,
-        ConditionExpression: 'updatedAt = :prevUpdatedAt',
+        ConditionExpression:
+          'ifNoCatalogNo' in o
+            ? 'updatedAt = :prevUpdatedAt AND attribute_not_exists(catalogNo)'
+            : 'updatedAt = :prevUpdatedAt',
         ExpressionAttributeValues: { ':prevUpdatedAt': o.ifUpdatedAt },
       },
     };
@@ -190,6 +215,53 @@ export class DynamoCapRepository implements CapRepository {
     const cap = tombstone(prev.cap, history);
     await this.patch(uid, prev, { cap, history });
     return cap;
+  }
+
+  async nextCatalogNo(uid: string): Promise<number> {
+    const r = (await this.doc.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: counterKey(uid),
+        UpdateExpression: 'ADD #last :one',
+        ExpressionAttributeNames: { '#last': 'last' },
+        ExpressionAttributeValues: { ':one': 1 },
+        ReturnValues: 'UPDATED_NEW',
+      }),
+    )) as { Attributes?: { last?: unknown } };
+    const last = r.Attributes?.last;
+    if (typeof last !== 'number') throw new Error('the catalogue counter returned no number');
+    return last;
+  }
+
+  async catalogCounter(uid: string): Promise<number> {
+    const r = (await this.doc.send(new GetCommand({ TableName: this.tableName, Key: counterKey(uid) }))) as {
+      Item?: Item;
+    };
+    return typeof r.Item?.last === 'number' ? r.Item.last : 0;
+  }
+
+  async assignCatalogNo(uid: string, prev: CapPrevious, write: CapWrite, expectedLast: number): Promise<void> {
+    await this.transact(planAssignCatalogNo(uid, prev, write, expectedLast));
+  }
+
+  async userIds(): Promise<string[]> {
+    const prefix = userPk('');
+    const uids = new Set<string>();
+    let start: Record<string, unknown> | undefined;
+    do {
+      const r = (await this.doc.send(
+        new ScanCommand({
+          TableName: this.tableName,
+          FilterExpression: 'begins_with(pk, :user) AND begins_with(sk, :cap)',
+          ExpressionAttributeValues: { ':user': prefix, ':cap': SK_PREFIX.cap },
+          ProjectionExpression: 'pk',
+          ...(start ? { ExclusiveStartKey: start } : {}),
+        }),
+      )) as QueryOut;
+      for (const i of r.Items ?? []) uids.add(String(i.pk).slice(prefix.length));
+      start = r.LastEvaluatedKey;
+    } while (start);
+    return [...uids].sort();
   }
 
   async list(uid: string, opts: CapListOptions = {}): Promise<Page<Cap>> {

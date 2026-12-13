@@ -15,6 +15,7 @@ import {
   type Source,
   Ulid,
   normaliseBrand,
+  parseCatalogQuery,
   parseLocationCode,
 } from '@capcollector/shared';
 import { z } from 'zod';
@@ -74,11 +75,15 @@ export async function createCap(repos: Repositories, uid: string, input: CapInpu
   // CAP-50: the location is resolved (letter → albumId, geometry) and the pocket checked before the write; the
   // `LOCK#` marker goes in the same transaction as the cap (repo planCreate), so a race still ends in 409.
   const target = requested ? await resolveLocation(repos, uid, requested) : undefined;
+  // ADR-016 §2 (CAP-148): the catalogue number is taken before the pocket check and the cap's transaction, so every
+  // create path gets one and a create that fails from here on (pocket 409, race) leaves a gap; it is never retried.
+  const catalogNo = await repos.caps.nextCatalogNo(uid);
   if (target) await assertFree(repos, uid, target, capId);
   const cap = checkCap({
     ...fields,
     ...(target ? { location: target.location } : {}),
     capId,
+    catalogNo,
     status: input.status ?? 'complete',
     source,
     createdAt: ts,
@@ -93,8 +98,8 @@ export async function getCap(repos: Repositories, uid: string, capId: string): P
   return liveCap(repos, uid, capId);
 }
 
-/** Fields a PATCH may never touch (server-owned). */
-const SERVER_FIELDS = new Set(['capId', 'createdAt', 'updatedAt', 'deletedAt', 'source']);
+/** Fields a PATCH may never touch (server-owned; `catalogNo` since v0.10, ADR-016 §1 — CapPatch already answers 422). */
+const SERVER_FIELDS = new Set(['capId', 'createdAt', 'updatedAt', 'deletedAt', 'source', 'catalogNo']);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -164,7 +169,7 @@ export async function capHistory(repos: Repositories, uid: string, capId: string
 // List (GET /caps)
 
 const Bool = z.enum(['true', 'false']).transform((v) => v === 'true');
-export const ListSort = z.enum(['brand', 'newest', 'country', 'year']);
+export const ListSort = z.enum(['brand', 'newest', 'country', 'year', 'catalog']);
 export type ListSort = z.infer<typeof ListSort>;
 
 /** Query of GET /caps (openapi.yaml parameters). */
@@ -217,8 +222,17 @@ function matchesFilters(cap: Cap, f: CapListQuery): boolean {
   if (f.brand !== undefined && normaliseBrand(cap.brand) !== normaliseBrand(f.brand)) return false;
   if (f.tag && !cap.tags.some((t) => normaliseBrand(t) === normaliseBrand(f.tag!))) return false;
   if (f.forTrade !== undefined && cap.forTrade > 0 !== f.forTrade) return false;
-  if (f.q && !matchesQuery(cap, f.q)) return false;
+  if (f.q && !matchesSearch(cap, f.q)) return false;
   return true;
+}
+
+/**
+ * ADR-016 §3 (CAP-148): a `q` read as a catalogue number (`42`, `0042`, `#42`, `Nº 42`) matches only the cap with that
+ * number and is not also searched as free text; any other `q` is the free-text / location-code search.
+ */
+function matchesSearch(cap: Cap, q: string): boolean {
+  const n = parseCatalogQuery(q);
+  return n === null ? matchesQuery(cap, q) : cap.catalogNo === n;
 }
 
 /** The fields a sort compares, kept in the cursor so a page resumes after the last item even if items changed. */
@@ -228,6 +242,7 @@ const SortKey = z.object({
   variant: z.string().optional(),
   country: z.string().optional(),
   year: z.number().optional(),
+  catalogNo: z.number().optional(),
   createdAt: z.string(),
 });
 type SortKey = z.infer<typeof SortKey>;
@@ -247,13 +262,15 @@ const byId = (a: SortKey, b: SortKey) => (a.capId < b.capId ? -1 : a.capId > b.c
 
 /**
  * Total orders (capId breaks ties): brand A→Z then variant; newest = createdAt descending; country A→Z (none last)
- * then brand; year oldest first (none last) then brand.
+ * then brand; year oldest first (none last) then brand; catalog = catalogNo ascending, caps without one last
+ * (v0.10, ADR-016 §3).
  */
 export const COMPARATORS: Record<ListSort, (a: SortKey, b: SortKey) => number> = {
   brand: (a, b) => byBrand(a, b) || byId(a, b),
   newest: (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || byId(b, a),
   country: (a, b) => missingLast(a.country, b.country, str) || byBrand(a, b) || byId(a, b),
   year: (a, b) => missingLast(a.year, b.year, (x, y) => x - y) || byBrand(a, b) || byId(a, b),
+  catalog: (a, b) => missingLast(a.catalogNo, b.catalogNo, (x, y) => x - y) || byId(a, b),
 };
 
 const sortKey = (c: Cap): SortKey => ({
@@ -263,6 +280,7 @@ const sortKey = (c: Cap): SortKey => ({
   ...(c.variant === undefined ? {} : { variant: c.variant }),
   ...(c.country === undefined ? {} : { country: c.country }),
   ...(c.year === undefined ? {} : { year: c.year }),
+  ...(c.catalogNo === undefined ? {} : { catalogNo: c.catalogNo }),
 });
 
 export function encodeListCursor(sort: ListSort, last: Cap): string {

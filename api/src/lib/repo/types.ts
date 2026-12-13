@@ -89,6 +89,21 @@ export interface CapRepository {
   occupant(uid: string, albumId: string, sheet: number, pocket: number): Promise<string | undefined>;
   /** Tombstone (ADR-006): `patch` with `deletedAt` set; frees the pocket and drops GSI attributes. */
   softDelete(uid: string, prev: CapPrevious, history: CapHistory): Promise<Cap>;
+  /**
+   * Takes the user's next catalogue number (ADR-016 §2): `UpdateItem ADD last :1` on `COUNTER#catalog`, creating it
+   * at 1. Called before the cap's transaction, so a create that fails afterwards leaves a gap (never reused).
+   */
+  nextCatalogNo(uid: string): Promise<number>;
+  /** The counter's current `last` (the highest number handed out), 0 when the user has none yet. */
+  catalogCounter(uid: string): Promise<number>;
+  /**
+   * Backfill (ADR-016 §4): writes `write.cap` (= `prev.cap` + `catalogNo`), its history entry and the counter
+   * (`expectedLast` → `catalogNo`) in one transaction. Conflict when the cap changed, already has a number, or the
+   * counter moved meanwhile.
+   */
+  assignCatalogNo(uid: string, prev: CapPrevious, write: CapWrite, expectedLast: number): Promise<void>;
+  /** Every uid that has at least one cap (a table scan: the one-off backfill only, never a request path). */
+  userIds(): Promise<string[]>;
   list(uid: string, opts?: CapListOptions): Promise<Page<Cap>>;
   /**
    * Every cap of the user in one call (follows all pages): the list endpoint filters and sorts in memory, acceptable

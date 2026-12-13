@@ -9,6 +9,7 @@ import {
   type ExchangeRequestItem,
   brandGsi2,
   capPk,
+  catalogCounterSk,
   capSk,
   historySk,
   locationGsi1,
@@ -27,6 +28,10 @@ export type Key = { pk: string; sk: string };
 export type Op =
   | { op: 'put'; item: Item; ifNotExists: true }
   | { op: 'put'; item: Item; ifUpdatedAt: string }
+  /** Backfill (CAP-148, ADR-016 §4): the cap is unchanged since read AND has no catalogue number yet. */
+  | { op: 'put'; item: Item; ifUpdatedAt: string; ifNoCatalogNo: true }
+  /** The catalogue counter `COUNTER#catalog` (ADR-016 §2) set to `item.last`, only while it still holds `ifLast` (0 = no counter yet). */
+  | { op: 'counter'; item: Item; ifLast: number }
   /** Rewrites a `LOCK#` marker that must still name `ifCapId` (a swap hands the pocket to the other cap, CAP-50). */
   | { op: 'put'; item: Item; ifCapId: string }
   | { op: 'delete'; key: Key; ifCapId: string };
@@ -137,6 +142,32 @@ export function planSwap(uid: string, a: SwapSide, b: SwapSide): Op[] {
   if (vacated?.sk !== bNext?.sk) throw new Error("a swap gives b exactly a's previous location");
   if (vacated) ops.push({ op: 'put', item: { ...vacated, capId: b.write.cap.capId }, ifCapId: a.prev.cap.capId });
   return ops;
+}
+
+/** Key of the per-user catalogue counter (data-model.md: `USER#<uid>` / `COUNTER#catalog`, attribute `last`). */
+export function counterKey(uid: string): Key {
+  return { pk: userPk(uid), sk: catalogCounterSk };
+}
+
+/**
+ * Backfill of one cap (CAP-148, ADR-016 §4): the cap gains `catalogNo` (only if it still has none and has not changed
+ * since read), its `HIST#` entry, and the counter moves from `expectedLast` to the new number, in one transaction.
+ */
+export function planAssignCatalogNo(uid: string, prev: CapPrevious, write: CapWrite, expectedLast: number): Op[] {
+  checkWrite(write);
+  const n = write.cap.catalogNo;
+  if (prev.cap.capId !== write.cap.capId) throw new Error('assignment changes the capId');
+  if (n === undefined || n !== expectedLast + 1) throw new Error('the catalogue number must follow the counter');
+  return [
+    {
+      op: 'put',
+      item: capItem(uid, write.cap, write.albumId),
+      ifUpdatedAt: prev.cap.updatedAt,
+      ifNoCatalogNo: true,
+    },
+    { op: 'put', item: historyItem(write.history), ifNotExists: true },
+    { op: 'counter', item: { ...counterKey(uid), last: n }, ifLast: expectedLast },
+  ];
 }
 
 /** Tombstone of `prev` at `history.ts` (ADR-006). */
