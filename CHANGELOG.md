@@ -9,6 +9,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-148: every new cap gets a sequential catalogue number from `COUNTER#catalog` (a failed create burns its number, never reused); PATCH rejects `catalogNo`; `GET /caps` matches a numeric `q` (`42`, `0042`, `#42`, `Nº 42`) only by number and sorts with `sort=catalog`; one-off `npm run backfill:catalog -w @capcollector/api -- [--dry-run]` numbers existing caps in creation order with `source: system` history (T-api-121…129). Edu runs the backfill after the deploy (see `api/README.md`).
 - CAP-147: ADR-016 catalogue number spec — shared v0.10.0 (`Cap.catalogNo`, server-assigned and rejected by `CapPatch`; `formatCatalogNo`, `parseCatalogQuery`, `pocketPosition`, `catalogCounterSk`; `Source` gains `system`), openapi 0.10.0 (`q` number match, `sort=catalog`), data-model `COUNTER#catalog`, SCREENS § Catalogue number, physical-link (T-shared-015).
 - CAP-141: "by NaevaTec" footer on sign-in and a new About screen (Collection ⋯, last): version line with commit and build day, native app version on iOS/Android, tap to copy, "Powered by" with the stacked logo linking to naeva.com, trademark and MIT licence lines; Settings' version row opens About (T-app-286…293).
 - CAP-140: NaevaTec credits spec — sign-in "by NaevaTec" footer and About screen (#10) in SCREENS.md, NaevaTec logo assets with usage rules in `doc/spec/design/brand/`, trademark note in README and LICENSE (docs only).
