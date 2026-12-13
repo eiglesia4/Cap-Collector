@@ -9,6 +9,7 @@ one section per milestone tag (`v0.1.0-v0`, `v0.2.0-v1`, …), closed by the int
 
 #### Added
 
+- CAP-147: ADR-016 catalogue number spec — shared v0.10.0 (`Cap.catalogNo`, server-assigned and rejected by `CapPatch`; `formatCatalogNo`, `parseCatalogQuery`, `pocketPosition`, `catalogCounterSk`; `Source` gains `system`), openapi 0.10.0 (`q` number match, `sort=catalog`), data-model `COUNTER#catalog`, SCREENS § Catalogue number, physical-link (T-shared-015).
 - CAP-141: "by NaevaTec" footer on sign-in and a new About screen (Collection ⋯, last): version line with commit and build day, native app version on iOS/Android, tap to copy, "Powered by" with the stacked logo linking to naeva.com, trademark and MIT licence lines; Settings' version row opens About (T-app-286…293).
 - CAP-140: NaevaTec credits spec — sign-in "by NaevaTec" footer and About screen (#10) in SCREENS.md, NaevaTec logo assets with usage rules in `doc/spec/design/brand/`, trademark note in README and LICENSE (docs only).
 - CAP-139: "Pegar texto de otra IA" in the cap form (edit, manual entry, AI review): the paste is repaired (mojibake), sent to `/extract/text`, and comes back as tickable per-field suggestions; nothing is overwritten without a tick, notes are appended, and Edit records `external:pasted` (T-app-279…285).
