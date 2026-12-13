@@ -36,6 +36,11 @@ import {
   ExtractTextResponse,
   extractTextInstructions,
   repairMojibake,
+  formatCatalogNo,
+  parseCatalogQuery,
+  pocketPosition,
+  catalogCounterSk,
+  Source,
   Cap,
   CapHistory,
   CapInput,
@@ -367,9 +372,16 @@ describe('shared contracts v0.5 (CAP-107)', () => {
   });
 });
 
+/** `a ≥ b` for `x.y.z` versions (a string compare breaks at 0.10). */
+const atLeast = (a: string, b: string) => {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+  for (let i = 0; i < 3; i++) if ((x?.[i] ?? 0) !== (y?.[i] ?? 0)) return (x?.[i] ?? 0) > (y?.[i] ?? 0);
+  return true;
+};
+
 describe('shared contracts v0.6 (CAP-119)', () => {
   it('[T-shared-011] v0.6: multi-import prompt (2 mm margin, file naming, one zip, shared field rules), empty template, limits, version 0.6.0', () => {
-    expect(CONTRACTS_VERSION >= '0.6.0').toBe(true);
+    expect(atLeast(CONTRACTS_VERSION, '0.6.0')).toBe(true);
     for (const language of ['es', 'en'] as const) {
       const text = multiImportInstructions(language);
       expect(text).toContain('about 2 mm');
@@ -393,7 +405,7 @@ describe('shared contracts v0.6 (CAP-119)', () => {
 
 describe('shared contracts v0.8 (CAP-131)', () => {
   it('[T-shared-012] v0.8: AnalyseResponse.similar — SimilarCap by brand|dhash, at most 3, optional (ADR-014)', () => {
-    expect(CONTRACTS_VERSION >= '0.8.0').toBe(true);
+    expect(atLeast(CONTRACTS_VERSION, '0.8.0')).toBe(true);
     const scanId = '01KAAAAAAAAAAAAAAAAAAAAAAA';
     const capId = '01KBBBBBBBBBBBBBBBBBBBBBBB';
     expect(AnalyseResponse.parse({ scanId, outcome: 'identified' }).similar).toBeUndefined();
@@ -433,7 +445,7 @@ describe('shared contracts v0.8 — unknown brands (CAP-131)', () => {
 
 describe('shared contracts v0.9 (CAP-136)', () => {
   it('[T-shared-014] v0.9: POST /extract/text route, ExtractText request/response, prompt, repairMojibake (ADR-015)', () => {
-    expect(CONTRACTS_VERSION).toBe('0.9.0');
+    expect(atLeast(CONTRACTS_VERSION, '0.9.0')).toBe(true);
     expect(
       ROUTES.some((r) => r.method === 'POST' && r.path === '/extract/text' && r.handler === 'extract-text' && r.auth),
     ).toBe(true);
@@ -454,5 +466,35 @@ describe('shared contracts v0.9 (CAP-136)', () => {
       'Marca: Cerveza Del Río · Elaborador: Cervezas Arriaca (España)',
     );
     expect(repairMojibake('â€œPelliconiâ€\u009d')).toBe('“Pelliconi”');
+  });
+});
+
+describe('shared contracts v0.10 (CAP-147)', () => {
+  it('[T-shared-015] v0.10: catalogue number (server-owned, Nº 0042, search parsing), source system, counter key, pocket row/column (ADR-016)', () => {
+    expect(CONTRACTS_VERSION).toBe('0.10.0');
+    expect(atLeast('0.10.0', '0.9.0')).toBe(true);
+    // §1: optional on Cap, never in a PATCH.
+    const raw = fixture('cap.json') as Record<string, unknown>;
+    const { catalogNo: _drop, ...withoutNo } = raw;
+    expect(Cap.parse(withoutNo).catalogNo).toBeUndefined();
+    expect(Cap.parse({ ...raw, catalogNo: 42 }).catalogNo).toBe(42);
+    expect(Cap.safeParse({ ...raw, catalogNo: 0 }).success).toBe(false);
+    expect(CapPatch.safeParse({ catalogNo: 7 }).success).toBe(false);
+    expect(formatCatalogNo(42)).toBe('0042');
+    expect(formatCatalogNo(12345)).toBe('12345');
+    // §3: search text read as a number.
+    for (const q of ['42', '0042', '#42', 'Nº 42', 'nº42', 'No. 42', 'n°42', ' 42 '])
+      expect(parseCatalogQuery(q)).toBe(42);
+    for (const q of ['A·3·17', 'Mahou 5', '0', '', 'abc', '12345678']) expect(parseCatalogQuery(q)).toBeNull();
+    // §4: the backfill's provenance.
+    expect(Source.safeParse('system').success).toBe(true);
+    // §2: counter item key.
+    expect(catalogCounterSk).toBe('COUNTER#catalog');
+    expect(catalogCounterSk.startsWith(SK_PREFIX.counter)).toBe(true);
+    // §5: row-major, 1-based.
+    expect(pocketPosition(17, 6)).toEqual({ row: 3, col: 5 });
+    expect(pocketPosition(1, 6)).toEqual({ row: 1, col: 1 });
+    expect(pocketPosition(42, 6)).toEqual({ row: 7, col: 6 });
+    expect(() => pocketPosition(0, 6)).toThrow();
   });
 });

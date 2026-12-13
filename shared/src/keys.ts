@@ -26,6 +26,8 @@ export const wishSk = (id: string) => `WISH#${id}` as const;
 /** Hashed refresh token under the user partition (CAP-19, v0.2): `REFRESH#<sha256 of the token>`; `ttl` 90 d. */
 export const refreshSk = (tokenHash: string) => `REFRESH#${tokenHash}` as const;
 /** Pocket occupancy marker, written transactionally with the cap (data-model.md § Invariants): one cap per pocket. */
+/** v0.10 (ADR-016 §2): the per-user catalogue-number counter (attribute `last`). */
+export const catalogCounterSk = 'COUNTER#catalog' as const;
 export const lockSk = (albumId: string, loc: AlbumLocation) => `LOCK#${albumId}#${loc.sheet}#${loc.pocket}` as const;
 
 /** Sort-key prefixes for `begins_with` queries on a user's partition. */
@@ -37,6 +39,7 @@ export const SK_PREFIX = {
   wish: 'WISH#',
   lock: 'LOCK#',
   refresh: 'REFRESH#',
+  counter: 'COUNTER#',
 } as const;
 
 /** GSI1 — sheet view in one query. Pocket zero-padded to 2 digits so range queries sort numerically. */

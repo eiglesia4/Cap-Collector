@@ -11,13 +11,19 @@ A 32 mm crown cap fills the pocket: nothing placed under it is readable while th
 
 ## Location code
 `A·3·17` = album A, sheet 3, pocket 17 (row-major: row 3, column 5). Searchable in the app.
+The app spells it out next to the code: "Álbum A · Hoja 3 · Fila 3 · Columna 5" (shared `pocketPosition`, from the
+album's `cols`; ADR-016 §5).
+
+## Catalogue number (ADR-016, decided 2026-12-13)
+Each cap has a catalogue number, shown `Nº 0042`. The owner writes it on the physical cap (inside, with a fine marker)
+while scanning, before any album exists. Unlike the location code it never changes, so print can carry it.
 
 ## Insert discs (A4)
 A pocket-sized card would be hidden by the cap, so the insert is a **disc read by lifting the cap**; identification
 at a glance moves to the app's sheet view and the printed sheet index (below).
 - One disc per pocket, Ø = `pocketMm − 3` (30 mm for a 33 mm pocket), so it sits flat under the cap.
 - Laid out densely on A4 with 3 mm gutters; a grey cut circle per disc is the guide for a 30 mm circle punch.
-- Front: code `A·3·17` large (top half), brand + country ISO code (bottom half), year small.
+- Front: code `A·3·17` large (top half), brand + country ISO code (bottom half), year and `Nº 0042` small (v0.10).
 - Back (duplex, long-edge flip; or print odd pages then even pages by hand): brand · variant, producer,
   type · material, acquired on, 12 mm QR `collectors://cap/<id>`. Back pages mirror the column order.
 - Page 1 carries a 20 mm calibration square ("20 mm — print at 100 %"); 160 g paper.
@@ -33,9 +39,11 @@ the album. It is single-sided and printed from the same Print screen, with the s
   1. type: small capitals, e.g. "CERVEZA";
   2. brand: bold, the largest size that fits, at most 2 lines;
   3. variant: 1 line, smaller;
-  4. country: the localised country name, or the ISO code when the name doesn't fit.
+  4. country: the localised country name, or the ISO code when the name doesn't fit;
+  5. v0.10 (ADR-016): the catalogue number `Nº 0042`, small, at the bottom; omitted for a cap without one.
 - **Text fitting:** the minimum size is 5 pt, and anything longer still ends in "…". Nothing else is printed: no
-  album code (a cap can move pockets, so a printed code would go stale), no QR and no year.
+  album code (a cap can move pockets, so a printed code would go stale), no QR and no year. The catalogue number is
+  the exception that fits the rule: it never changes.
 - **Matching labels to caps:**
   - When the album's grid fits A4 at a 28 mm pitch (25 mm + 3 mm gutter, inside 10 mm margins; 6 × 7 fits at
     168 × 196 mm), the labels are laid out as **one page per sheet**, mirroring the sheet's `cols × rows`. A pocket
@@ -48,7 +56,7 @@ the album. It is single-sided and printed from the same Print screen, with the s
 
 ## Sheet index
 One A4 **portrait** page per sheet, kept in the binder's front pocket: the `cols × rows` grid in the physical
-sheet's orientation, each cell with pocket number, code, brand and year; empty cells blank; header
+sheet's orientation, each cell with pocket number, code, brand, year and `Nº 0042` (v0.10); empty cells blank; header
 `Album A · Sheet 3 · printed <date>`. A full sheet at the real pitch (216 × 252 mm for 6 × 7 at 36 mm) does not fit
 A4 at 1 : 1, so the grid is drawn as large as fits inside 10 mm margins (≈ 88 % for 36 mm), proportions kept,
 and the page prints its scale ("scale 88 %"). Can be printed with the discs (same PDF, after them) or alone.

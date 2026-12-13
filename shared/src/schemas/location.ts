@@ -68,3 +68,13 @@ export function pocketToCell(pocket: number, cols: number): { row: number; col: 
 export function cellToPocket(row: number, col: number, cols: number): number {
   return (row - 1) * cols + col;
 }
+
+/**
+ * v0.10 (ADR-016 §5): row and column of a pocket on a sheet, 1-based, row-major (physical-link.md § Location code):
+ * pocket 17 on a 6-column sheet → row 3, column 5. `cols` is the album's `cols`.
+ */
+export function pocketPosition(pocket: number, cols: number): { row: number; col: number } {
+  if (!Number.isInteger(pocket) || pocket < 1) throw new RangeError('pocket must be an integer ≥ 1');
+  if (!Number.isInteger(cols) || cols < 1) throw new RangeError('cols must be an integer ≥ 1');
+  return { row: Math.ceil(pocket / cols), col: ((pocket - 1) % cols) + 1 };
+}

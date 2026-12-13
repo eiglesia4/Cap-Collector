@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CapCollector API
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Contract between `app/` and `api/` (CAP-12 v0.1 → CAP-26 v0.2). Owned by the architect; changes are new versions.
     Request/response bodies are the zod schemas of `@capcollector/shared` — the `components.schemas` below name
@@ -12,6 +12,7 @@ info:
     v0.3 (CAP-76): `brand` filter on `GET /caps`, `SheetPocket.thumbUrl` (both backward-compatible; no new routes).
     v0.4 (CAP-95): optional `AnalyseRequest.language`, language-aware AI instructions (no new routes).
     v0.5 (CAP-107, ADR-011): `POST /auth/google` (`GoogleSignInRequest`), same `Session` as `/auth/apple`.
+    v0.10 (CAP-147, ADR-016): `Cap.catalogNo` (server-assigned catalogue number, response-only; `CapPatch` rejects it), `q` read as a number matches `catalogNo` only, `sort=catalog`, `Source` adds `system`.
     v0.9 (CAP-136, ADR-015): POST /extract/text (ExtractTextRequest/Response) — another AI's prose → our fields.
     v0.8 (CAP-131, ADR-014): optional `AnalyseResponse.similar` (`SimilarCap[]`).
     v0.7 (CAP-125, ADR-013): no schema change; Apple and Google sign-ins also resolve the uid by verified e-mail (`account-emails`).
@@ -122,14 +123,14 @@ paths:
       tags: [caps]
       summary: List / search caps (tombstoned excluded unless `includeDeleted`)
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: 'free text over brand, variant, producer, textOnCap, tags; a location code `A·3·17` matches by location' }
+        - { name: q, in: query, schema: { type: string }, description: 'free text over brand, variant, producer, textOnCap, tags; a location code `A·3·17` matches by location; v0.10: a catalogue number (`42`, `0042`, `#42`, `Nº 42`; shared `parseCatalogQuery`) matches only the cap with that `catalogNo` (ADR-016 §3)' }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/CapStatus' } }
         - { name: country, in: query, schema: { type: string, pattern: '^[A-Z]{2}$' } }
         - { name: type, in: query, schema: { $ref: '#/components/schemas/CapType' } }
         - { name: brand, in: query, schema: { type: string }, description: 'v0.3: exact brand match, normalised like the brand index (case- and accent-insensitive, GSI2 `BRAND#<normalised>`); combines with the other filters' }
         - { name: tag, in: query, schema: { type: string } }
         - { name: forTrade, in: query, schema: { type: boolean }, description: only caps with forTrade > 0 }
-        - { name: sort, in: query, schema: { type: string, enum: [brand, newest, country, year], default: brand }, description: 'brand A–Z · newest = createdAt desc · country A–Z then brand · year = oldest first, caps without year last' }
+        - { name: sort, in: query, schema: { type: string, enum: [brand, newest, country, year, catalog], default: brand }, description: 'brand A–Z · newest = createdAt desc · country A–Z then brand · year = oldest first, caps without year last · v0.10 catalog = catalogNo ascending, caps without a number last' }
         - { name: cursor, in: query, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 60 } }
         - { name: includeDeleted, in: query, schema: { type: boolean, default: false } }
@@ -389,7 +390,7 @@ components:
     # Entities — zod: shared/src/schemas/*.ts (authoritative)
     Location: { description: 'zod `Location` (location.ts): `{kind: album, album, sheet, pocket}` or `{kind: box|frame, album}`; `albumId` is server-filled, never sent by clients', type: object }
     ImageRef: { description: 'zod `ImageRef` (cap.ts)', type: object }
-    Cap: { description: 'zod `Cap` (cap.ts); responses add `imageUrls` (presigned GET, ≈5 min)', type: object }
+    Cap: { description: 'zod `Cap` (cap.ts); responses add `imageUrls` (presigned GET, ≈5 min); v0.10 `catalogNo` (server-assigned on create, never reused, ADR-016)', type: object }
     CapInput: { description: 'zod `CapInput` (cap.ts)', type: object }
     CapPatch: { description: 'zod `CapPatch` (cap.ts): no defaults, `null` clears optionals', type: object }
     CapHistory: { description: 'zod `CapHistory` (cap.ts)', type: object }
